@@ -18,7 +18,8 @@
         <selector>
             <item android:state_focused="true">
                 <shape android:shape="rectangle">
-                    <solid android:color="@color/nb_focus_tint" />
+                    <solid android:color="@android:color/transparent" />
+                    <stroke android:width="2dp" android:color="@color/nb_orange" />
                     <corners android:radius="20dp" />
                 </shape>
             </item>

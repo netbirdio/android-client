@@ -94,7 +94,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:focusable="true"
-                        android:foreground="@drawable/focus_highlight_button">
+                        android:foreground="@drawable/focus_ring">
 
                         <TextView
                             android:id="@+id/label_server_cloud"
@@ -115,7 +115,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:focusable="true"
-                        android:foreground="@drawable/focus_highlight_button">
+                        android:foreground="@drawable/focus_ring">
 
                         <TextView
                             android:id="@+id/label_server_self_hosted"
