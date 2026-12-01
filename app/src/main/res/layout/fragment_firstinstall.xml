@@ -93,7 +93,8 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:focusable="true">
+                        android:focusable="true"
+                        android:foreground="@drawable/focus_highlight_button">
 
                         <TextView
                             android:id="@+id/label_server_cloud"
@@ -113,7 +114,8 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:focusable="true">
+                        android:focusable="true"
+                        android:foreground="@drawable/focus_highlight_button">
 
                         <TextView
                             android:id="@+id/label_server_self_hosted"
@@ -168,6 +170,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:background="?attr/selectableItemBackground"
+                android:foreground="@drawable/focus_highlight"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
@@ -230,6 +233,7 @@
                 android:layout_marginTop="24dp"
                 android:focusable="true"
                 android:focusableInTouchMode="false"
+                android:foreground="@drawable/focus_highlight_button"
                 android:text="@string/fragment_firstinstall_continue" />
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
