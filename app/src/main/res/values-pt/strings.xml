@@ -120,10 +120,18 @@
     <string name="advanced_tracelog">Habilitar o nível de log de trace.</string>
     <string name="troubleshoot_debug_bundle">Enviar pacote de depuração</string>
     <string name="troubleshoot_anonymize">Anonimizar dados sensíveis</string>
+    <string name="troubleshoot_anonymize_desc">Oculta endereços IP, domínios e outros valores sensíveis.</string>
+    <string name="troubleshoot_anonymize_none">Nenhum</string>
+    <string name="troubleshoot_anonymize_none_description">Tudo permanece legível. Compartilhe apenas dentro da sua organização.</string>
+    <string name="troubleshoot_anonymize_default">Padrão</string>
+    <string name="troubleshoot_anonymize_default_description">Oculta os endereços IP públicos e os domínios. Os endereços IPv4 internos e os nomes dos peers continuam legíveis para o suporte.</string>
+    <string name="troubleshoot_anonymize_strict">Estrito</string>
+    <string name="troubleshoot_anonymize_strict_description">Oculta também os endereços privados, CGNAT e link-local, os nomes dos peers e as chaves WireGuard. Use fora da sua organização.</string>
     <string name="troubleshoot_section_logging">Registro</string>
     <string name="troubleshoot_section_debug_bundle">Pacote de depuração</string>
     <string name="advanced_rosenpass">Ativar Rosenpass</string>
     <string name="advanced_rosenpass_permissive">Ativar o modo permissivo do Rosenpass.</string>
+    <string name="advanced_rosenpass_deprecated">Obsoleto: o suporte ao Rosenpass poderá ser removido numa versão futura.</string>
     <string name="advanced_title_network_security">Rede e segurança</string>
 
     <string name="advanced_disable_client_routes">Desativar rotas de cliente</string>
@@ -210,6 +218,9 @@
     <string name="error_config_path">Falha ao obter o caminho da configuração: %s</string>
     <string name="troubleshoot_key_copied">Chave do pacote de depuração copiada para a área de transferência</string>
     <string name="troubleshoot_bundle_failed">Falha ao criar o pacote de depuração: %s</string>
+    <string name="troubleshoot_debug_bundle_file">Salvar pacote de depuração em arquivo</string>
+    <string name="troubleshoot_bundle_saved">Pacote de depuração salvo</string>
+    <string name="troubleshoot_bundle_save_failed">Falha ao salvar o pacote de depuração: %s</string>
     <string name="settings_no_browser">Nenhum navegador disponível para abrir %s</string>
     <string name="error_vpn_dialog_unavailable">Este dispositivo não consegue mostrar a caixa de diálogo de permissão de VPN, por isso a ligação não pode ser iniciada</string>
     <string name="profiles_dialog_url_add_anyway">Adicionar mesmo assim</string>
@@ -311,4 +322,11 @@
     <string name="split_tunneling_empty_include_warning">Nenhum aplicativo selecionado, então todos continuam usando a VPN. Escolha pelo menos um.</string>
     <string name="split_tunneling_always_excluded">Sempre fora da VPN</string>
     <string name="split_tunneling_never_included">Não pode usar a VPN</string>
+
+    <!-- Managed configuration (MDM) -->
+    <string name="mdm_managed_by_organization">Gerenciado pela sua organização</string>
+    <string name="mdm_managed_setting">Esta configuração é gerenciada pela sua organização e não pode ser alterada.</string>
+    <string name="mdm_managed_setting_keys">Esta configuração é gerenciada pela sua organização e não pode ser alterada. (%s)</string>
+    <string name="mdm_routes_managed">As rotas de rede são gerenciadas pela sua organização</string>
+    <string name="mdm_policy_applied">A configuração do NetBird foi atualizada pela política de TI.</string>
 </resources>
