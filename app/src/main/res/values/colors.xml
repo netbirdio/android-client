@@ -22,6 +22,7 @@
     <color name="nb_toolbar_divider">#cfcfcf</color>
     <color name="nb_orange">#F58431</color>
     <color name="nb_orange_15">#26F58431</color>
+    <color name="nb_focus_tint">#33000000</color>
     <color name="nb_txt">#454545</color>
     <color name="nb_txt_light">#7c7c7c</color>
     <color name="nb_button_inactive">#4E4E4E</color>
