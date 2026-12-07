@@ -17,6 +17,12 @@
     <string name="restriction_rosenpass_permissive_title" translatable="false">Allow peers without post-quantum encryption</string>
     <string name="restriction_rosenpass_permissive_description" translatable="false">Connects to peers that do not offer Rosenpass, instead of refusing them.</string>
 
+    <string name="restriction_mlkem_enabled_title" translatable="false">ML-KEM post-quantum key exchange</string>
+    <string name="restriction_mlkem_enabled_description" translatable="false">Derives the WireGuard pre-shared key from a hybrid X25519 + ML-KEM-1024 exchange with peers that support it. Turns Rosenpass off.</string>
+
+    <string name="restriction_mlkem_strict_title" translatable="false">Require ML-KEM post-quantum key exchange</string>
+    <string name="restriction_mlkem_strict_description" translatable="false">Blocks traffic to a peer until its ML-KEM key is established. Applies only while ML-KEM is enabled.</string>
+
     <string name="restriction_disable_client_routes_title" translatable="false">Disable client routes</string>
     <string name="restriction_disable_client_routes_description" translatable="false">Stops the device from using routes other peers advertise.</string>
 
