@@ -44,6 +44,18 @@
         android:restrictionType="bool" />
 
     <restriction
+        android:key="mlkemEnabled"
+        android:title="@string/restriction_mlkem_enabled_title"
+        android:description="@string/restriction_mlkem_enabled_description"
+        android:restrictionType="bool" />
+
+    <restriction
+        android:key="mlkemStrict"
+        android:title="@string/restriction_mlkem_strict_title"
+        android:description="@string/restriction_mlkem_strict_description"
+        android:restrictionType="bool" />
+
+    <restriction
         android:key="disableClientRoutes"
         android:title="@string/restriction_disable_client_routes_title"
         android:description="@string/restriction_disable_client_routes_description"
