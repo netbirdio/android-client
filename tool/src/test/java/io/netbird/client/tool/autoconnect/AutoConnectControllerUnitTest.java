@@ -63,6 +63,21 @@ public class AutoConnectControllerUnitTest {
         @Override public void notifyConsentRequired() { }
     }
 
+    /** Records scheduled work so tests run it by hand. */
+    private static class FakeScheduler implements AutoConnectController.Scheduler {
+        Runnable pending;
+
+        @Override public void postDelayed(Runnable task, long delayMs) { pending = task; }
+        @Override public void cancel(Runnable task) { if (pending == task) pending = null; }
+
+        void runPending() {
+            Runnable task = pending;
+            pending = null;
+            if (task != null) task.run();
+        }
+    }
+
+    private FakeScheduler scheduler;
     private AutoConnectPreferences preferences;
     private FakeHost host;
     private AutoConnectController controller;
@@ -72,7 +87,8 @@ public class AutoConnectControllerUnitTest {
         preferences = new AutoConnectPreferences(new MemoryPrefs());
         host = new FakeHost();
         // The Wi-Fi info provider is only consulted for Wi-Fi with trusted networks.
-        controller = new AutoConnectController(preferences, null, host);
+        scheduler = new FakeScheduler();
+        controller = new AutoConnectController(preferences, null, host, scheduler);
     }
 
     @Test
@@ -143,5 +159,69 @@ public class AutoConnectControllerUnitTest {
         controller.reevaluateNow();
 
         assertEquals(0, host.disconnects);
+    }
+
+    @Test
+    public void disconnectDeferredWhileConnectingIsRetriedWhenEngineConnects() {
+        preferences.setMobileTriggerEnabled(true);
+        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
+        controller.reevaluateNow();
+        host.connected = false; // still connecting
+        controller.onNetworkLost(Constants.NetworkType.MOBILE);
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.reevaluateNow();
+        assertEquals(0, host.disconnects);
+
+        host.connected = true;
+        controller.onEngineConnected();
+        scheduler.runPending();
+
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void retryAfterConnectDoesNotDisconnectManualConnection() {
+        preferences.setMobileTriggerEnabled(true);
+        host.running = true;
+        host.connected = true;
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+
+        controller.onEngineConnected();
+        scheduler.runPending();
+
+        assertEquals(0, host.disconnects);
+    }
+
+    @Test
+    public void disposeCancelsPendingEvaluationAndIgnoresLaterCallbacks() {
+        preferences.setMobileTriggerEnabled(true);
+        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
+        assertTrue(scheduler.pending != null);
+
+        controller.dispose();
+        assertTrue(scheduler.pending == null);
+
+        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
+        controller.onEngineConnected();
+        controller.onSettingsChanged();
+        controller.reevaluateNow();
+        assertTrue(scheduler.pending == null);
+        assertEquals(0, host.connects);
+        assertEquals(0, host.disconnects);
+    }
+
+    @Test
+    public void transportValidationUpdatesValidatedTypes() {
+        preferences.setWifiTriggerEnabled(true);
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
+        controller.onTransportValidated(Constants.NetworkType.MOBILE, true);
+        controller.reevaluateNow();
+        // Only mobile is validated, so Wi-Fi (the trigger) is not the active type.
+        assertEquals(0, host.connects);
+
+        controller.onTransportValidated(Constants.NetworkType.WIFI, true);
+        controller.reevaluateNow();
+        assertEquals(1, host.connects);
     }
 }

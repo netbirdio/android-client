@@ -52,7 +52,10 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     private final AutoConnectPreferences preferences;
     private final WifiInfoProvider wifiInfoProvider;
     private final AutoConnectHost host;
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Scheduler scheduler;
+    // Set by dispose(): the service is going away, so nothing queued or
+    // arriving later may connect or disconnect.
+    private volatile boolean disposed = false;
     private final Runnable reevaluateRunnable = this::reevaluateNow;
 
     private final Map<Integer, Boolean> availableTypes = new ConcurrentHashMap<>();
@@ -68,9 +71,61 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      * @param host the engine operations to drive
      */
     public AutoConnectController(AutoConnectPreferences preferences, WifiInfoProvider wifiInfoProvider, AutoConnectHost host) {
+        this(preferences, wifiInfoProvider, host, mainThreadScheduler());
+    }
+
+    /** Delayed work on the thread evaluations run on; a seam so tests can run it by hand. */
+    interface Scheduler {
+        /**
+         * @param task the work to run
+         * @param delayMs delay in milliseconds
+         */
+        void postDelayed(Runnable task, long delayMs);
+
+        /** @param task a task previously passed to {@link #postDelayed} */
+        void cancel(Runnable task);
+    }
+
+    /** @return a scheduler backed by a Handler on the main looper */
+    private static Scheduler mainThreadScheduler() {
+        Handler handler = new Handler(Looper.getMainLooper());
+        return new Scheduler() {
+            @Override
+            public void postDelayed(Runnable task, long delayMs) {
+                handler.postDelayed(task, delayMs);
+            }
+
+            @Override
+            public void cancel(Runnable task) {
+                handler.removeCallbacks(task);
+            }
+        };
+    }
+
+    AutoConnectController(AutoConnectPreferences preferences, WifiInfoProvider wifiInfoProvider,
+                          AutoConnectHost host, Scheduler scheduler) {
         this.preferences = preferences;
         this.wifiInfoProvider = wifiInfoProvider;
         this.host = host;
+        this.scheduler = scheduler;
+    }
+
+    /**
+     * Stops all further evaluation: cancels the queued one and makes every later callback a no-op.
+     * Called when the hosting service is destroyed.
+     */
+    public void dispose() {
+        disposed = true;
+        scheduler.cancel(reevaluateRunnable);
+    }
+
+    /**
+     * Called when the engine reports it is connected, so a disconnect that was
+     * deferred while it was still connecting is retried instead of waiting for
+     * the next network or settings event.
+     */
+    public void onEngineConnected() {
+        scheduleReevaluate(CONNECT_DEBOUNCE_MS);
     }
 
     /**
@@ -81,7 +136,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      */
     public void onSettingsChanged() {
         Log.d(LOGTAG, "settings changed, re-evaluating immediately");
-        handler.removeCallbacks(reevaluateRunnable);
+        scheduler.cancel(reevaluateRunnable);
         reevaluateNow();
     }
 
@@ -121,13 +176,14 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     }
 
     /**
-     * Tracks whether the transport has validated internet access and schedules a debounced re-evaluation.
+     * Tracks whether the transport has validated internet access (true while any
+     * network of that transport is validated) and schedules a debounced re-evaluation.
      *
      * @param networkType one of {@link Constants.NetworkType}
-     * @param validated true once the network is validated, false when it loses validation
+     * @param validated true once the transport is validated, false when no network of it is
      */
     @Override
-    public void onNetworkValidated(@Constants.NetworkType int networkType, boolean validated) {
+    public void onTransportValidated(@Constants.NetworkType int networkType, boolean validated) {
         Log.d(LOGTAG, "network validated: type=" + networkType + " validated=" + validated);
         if (validated) {
             validatedTypes.put(networkType, true);
@@ -171,15 +227,18 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      * @param delayMs delay in milliseconds
      */
     private void scheduleReevaluate(long delayMs) {
-        handler.removeCallbacks(reevaluateRunnable);
-        handler.postDelayed(reevaluateRunnable, delayMs);
+        if (disposed) {
+            return;
+        }
+        scheduler.cancel(reevaluateRunnable);
+        scheduler.postDelayed(reevaluateRunnable, delayMs);
     }
 
     /**
      * Compares the current network against the enabled triggers and connects or disconnects the engine accordingly; with no internet it only disconnects if "disconnect on no network" is enabled.
      */
     void reevaluateNow() {
-        if (!preferences.isAnyTriggerArmed()) {
+        if (disposed || !preferences.isAnyTriggerArmed()) {
             return;
         }
         boolean running = host.isEngineRunning();

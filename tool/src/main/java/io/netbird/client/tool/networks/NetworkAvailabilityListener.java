@@ -14,4 +14,10 @@ public interface NetworkAvailabilityListener {
     // Fired when a network gains or loses NET_CAPABILITY_VALIDATED, i.e. when
     // Android confirms (or revokes) that the network actually reaches the internet.
     default void onNetworkValidated(@Constants.NetworkType int networkType, boolean validated) {}
+
+    // Like onNetworkValidated, but aggregated per transport: true while ANY
+    // tracked network of that transport is validated. An unvalidated
+    // replacement arriving during a handover therefore does not report the
+    // transport as unvalidated while the old network still is.
+    default void onTransportValidated(@Constants.NetworkType int networkType, boolean validated) {}
 }

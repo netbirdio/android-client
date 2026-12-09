@@ -37,6 +37,8 @@ public class NetworkChangeDetector {
     // onNetworkValidated on actual true<->false transitions, not on every
     // capabilities update Android sends us.
     private final Map<Network, Boolean> validatedNetworks = new ConcurrentHashMap<>();
+    // Last aggregated validation published per transport (see notifyTransportValidation).
+    private final Map<Integer, Boolean> publishedTransportValidated = new ConcurrentHashMap<>();
     private final Object internetStateLock = new Object();
     private boolean internetAvailable = true;
 
@@ -101,6 +103,7 @@ public class NetworkChangeDetector {
                         }
                     }
                 }
+                notifyTransportValidation(type);
                 updateInternetAvailability();
             }
 
@@ -122,6 +125,9 @@ public class NetworkChangeDetector {
                     for (NetworkAvailabilityListener l : listeners) {
                         l.onNetworkLost(type);
                     }
+                }
+                if (type != null) {
+                    notifyTransportValidation(type);
                 }
                 updateInternetAvailability();
             }
@@ -151,8 +157,46 @@ public class NetworkChangeDetector {
                         l.onNetworkValidated(type, validated);
                     }
                 }
+                if (type != null) {
+                    notifyTransportValidation(type);
+                }
             }
         };
+    }
+
+    /**
+     * @param types transport type per tracked network
+     * @param validated validation state per tracked network
+     * @param type the transport to evaluate
+     * @return true if any tracked network of that transport is validated
+     */
+    static <N> boolean isTransportValidated(Map<N, Integer> types, Map<N, Boolean> validated, int type) {
+        for (Map.Entry<N, Integer> e : types.entrySet()) {
+            if (e.getValue() == type && Boolean.TRUE.equals(validated.get(e.getKey()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Publishes the transport's aggregated validation to listeners when it changes, so
+     * an unvalidated replacement network cannot clear a transport that is still validated.
+     *
+     * @param type the transport whose tracked networks changed
+     */
+    private void notifyTransportValidation(int type) {
+        if (type == TYPE_UNCLASSIFIED) {
+            return;
+        }
+        boolean aggregate = isTransportValidated(availableNetworks, validatedNetworks, type);
+        Boolean previous = publishedTransportValidated.put(type, aggregate);
+        if (Boolean.TRUE.equals(previous) == aggregate) {
+            return;
+        }
+        for (NetworkAvailabilityListener l : listeners) {
+            l.onTransportValidated(type, aggregate);
+        }
     }
 
     // updateInternetAvailability notifies the listener when the device
@@ -307,6 +351,7 @@ public class NetworkChangeDetector {
         }
         availableNetworks.clear();
         validatedNetworks.clear();
+        publishedTransportValidated.clear();
     }
 
     /**

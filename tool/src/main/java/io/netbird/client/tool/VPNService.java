@@ -686,6 +686,11 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         @Override
         public void onConnected() {
             fgNotification.setState(ForegroundNotification.State.CONNECTED);
+            // Registered before the controller exists, so it may be null.
+            if (autoConnectController != null) {
+                // Retries a disconnect that was deferred while still connecting.
+                autoConnectController.onEngineConnected();
+            }
         }
 
         @Override
