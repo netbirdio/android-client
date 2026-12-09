@@ -27,6 +27,9 @@ import io.netbird.client.ui.DialogFragments;
 import io.netbird.client.ui.MDMLock;
 import io.netbird.client.ui.profile.ProfileEditorDialog;
 
+/**
+ * Settings hub listing rows for profiles, server, advanced options, split tunneling, auto-connect, language, troubleshooting and about, with MDM policy applied to the rows it restricts.
+ */
 public class SettingsFragment extends Fragment {
 
     private static final String LOGTAG = "NBSettingsFragment";

@@ -67,6 +67,9 @@ import io.netbird.gomobile.android.SSHClient;
 import io.netbird.gomobile.android.URLOpener;
 
 
+/**
+ * Single activity hosting the app's navigation: binds to {@link io.netbird.client.tool.VPNService}, runs connect/disconnect, login, session-extend and VPN-consent flows, and handles the notification actions delivered by intent.
+ */
 public class MainActivity extends AppCompatActivity implements ServiceAccessor, StateListenerRegistry {
 
     private StateListAnimator stateAnim;

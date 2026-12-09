@@ -33,6 +33,9 @@ import io.netbird.gomobile.android.TunSettings;
 import io.netbird.gomobile.android.URLOpener;
 
 
+/**
+ * Android VpnService that runs the NetBird engine, keeps the foreground notification and session monitoring up to date, and, as an {@link AutoConnectHost}, lets {@link AutoConnectController} connect and disconnect it from network changes.
+ */
 public class VPNService extends android.net.VpnService implements AutoConnectHost {
     private final static String LOGTAG = "service";
     public static final String INTENT_ACTION_START = "io.netbird.client.intent.action.START_SERVICE";
@@ -429,6 +432,9 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         AutoConnectConsentNotification.show(this);
     }
 
+    /**
+     * Binder through which bound clients such as MainActivity control the service: preparing VPN consent, starting and stopping the engine, and querying peers, networks, routes and debug bundles.
+     */
     public class MyLocalBinder extends Binder {
         @Override
         protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {

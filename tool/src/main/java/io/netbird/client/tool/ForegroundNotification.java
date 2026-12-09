@@ -14,6 +14,9 @@ import android.os.Looper;
 
 import androidx.core.app.NotificationCompat;
 
+/**
+ * Owns the persistent foreground-service notification of {@link VPNService}, showing the current connection state and the session-expiry countdown, and opening the app (or the login flow) when tapped.
+ */
 class ForegroundNotification {
     private static final int NOTIFICATION_ID = 102;
 
