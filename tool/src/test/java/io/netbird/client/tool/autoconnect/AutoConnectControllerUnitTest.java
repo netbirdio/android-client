@@ -65,15 +65,18 @@ public class AutoConnectControllerUnitTest {
 
     /** Records scheduled work so tests run it by hand. */
     private static class FakeScheduler implements AutoConnectController.Scheduler {
-        Runnable pending;
+        final java.util.List<Runnable> pending = new java.util.ArrayList<>();
 
-        @Override public void postDelayed(Runnable task, long delayMs) { pending = task; }
-        @Override public void cancel(Runnable task) { if (pending == task) pending = null; }
+        @Override public void postDelayed(Runnable task, long delayMs) { pending.add(task); }
+        @Override public void cancel(Runnable task) { pending.remove(task); }
+
+        boolean hasPending() { return !pending.isEmpty(); }
+        Runnable last() { return pending.get(pending.size() - 1); }
 
         void runPending() {
-            Runnable task = pending;
-            pending = null;
-            if (task != null) task.run();
+            java.util.List<Runnable> tasks = new java.util.ArrayList<>(pending);
+            pending.clear();
+            for (Runnable task : tasks) task.run();
         }
     }
 
@@ -196,16 +199,16 @@ public class AutoConnectControllerUnitTest {
     public void disposeCancelsPendingEvaluationAndIgnoresLaterCallbacks() {
         preferences.setMobileTriggerEnabled(true);
         controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-        assertTrue(scheduler.pending != null);
+        assertTrue(scheduler.hasPending());
 
         controller.dispose();
-        assertTrue(scheduler.pending == null);
+        assertFalse(scheduler.hasPending());
 
         controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
         controller.onEngineConnected();
         controller.onSettingsChanged();
         controller.reevaluateNow();
-        assertTrue(scheduler.pending == null);
+        assertFalse(scheduler.hasPending());
         assertEquals(0, host.connects);
         assertEquals(0, host.disconnects);
     }
@@ -223,5 +226,96 @@ public class AutoConnectControllerUnitTest {
         controller.onTransportValidated(Constants.NetworkType.WIFI, true);
         controller.reevaluateNow();
         assertEquals(1, host.connects);
+    }
+
+    private void startAutoSession() {
+        preferences.setMobileTriggerEnabled(true);
+        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
+        controller.reevaluateNow();
+        assertEquals(1, host.connects);
+    }
+
+    @Test
+    public void manualStopDuringRetryWindowDoesNotReconnect() {
+        startAutoSession();
+        controller.onEngineConnected();
+        Runnable retry = scheduler.last();
+
+        // The user stops the VPN before the retry fires.
+        host.running = false;
+        host.connected = false;
+        controller.clearOwnership();
+        assertFalse(scheduler.hasPending());
+
+        // Even if the retry still ran, it is stale and must not act.
+        retry.run();
+        assertEquals(1, host.connects);
+        assertEquals(0, host.disconnects);
+    }
+
+    @Test
+    public void retryFromAnEndedSessionDoesNothing() {
+        startAutoSession();
+        controller.onEngineConnected();
+        Runnable retry = scheduler.last();
+
+        host.running = false;
+        host.connected = false;
+        controller.onEngineStopped();
+        retry.run();
+
+        assertEquals(1, host.connects);
+        assertEquals(0, host.disconnects);
+    }
+
+    @Test
+    public void disablingLastTriggerWhileConnectingDefersTheDisconnect() {
+        startAutoSession();
+        host.connected = false; // connecting or in the login flow
+        preferences.setMobileTriggerEnabled(false);
+
+        controller.onAutoConnectDisabled();
+        assertEquals(0, host.disconnects);
+
+        host.connected = true;
+        controller.onEngineConnected();
+        scheduler.runPending();
+
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void disablingLastTriggerWhileConnectedDisconnectsAtOnce() {
+        startAutoSession();
+        preferences.setMobileTriggerEnabled(false);
+
+        controller.onAutoConnectDisabled();
+
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void disablingLastTriggerLeavesAManualConnectionAlone() {
+        host.running = true;
+        host.connected = true;
+
+        controller.onAutoConnectDisabled();
+
+        assertEquals(0, host.disconnects);
+    }
+
+    @Test
+    public void reenablingATriggerCancelsTheDeferredDisconnect() {
+        startAutoSession();
+        host.connected = false;
+        controller.onAutoConnectDisabled();
+
+        preferences.setMobileTriggerEnabled(true);
+        controller.onSettingsChanged();
+        host.connected = true;
+        controller.onEngineConnected();
+        scheduler.runPending();
+
+        assertEquals(0, host.disconnects);
     }
 }

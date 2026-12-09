@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
 
 import io.netbird.client.tool.R;
 
@@ -21,7 +22,9 @@ import io.netbird.client.tool.R;
  */
 public final class AutoConnectConsentNotification {
     private static final String LOGTAG = "AutoConnectConsent";
-    private static final int NOTIFICATION_ID = 104;
+    // Distinct from the other notification ids in this module (ForegroundNotification 102,
+    // SessionNotification 103 and 104), which would replace or cancel this notice.
+    private static final int NOTIFICATION_ID = 105;
     private static final String CHANNEL_ID = "netbird_auto_connect";
     private static final long MIN_INTERVAL_MS = 10 * 60 * 1000;
 
@@ -35,16 +38,45 @@ public final class AutoConnectConsentNotification {
 
     /**
      * Posts the "VPN permission needed" notification, at most once per ten minutes. Tapping it opens MainActivity.
-     * Silently logs if the POST_NOTIFICATIONS permission is missing.
+     * The ten minutes only start once a notification was actually posted, so a missing notification
+     * permission does not suppress the notice after the user grants it.
      *
      * @param context any context; used to build and post the notification
      */
     public static void show(Context context) {
-        long now = System.currentTimeMillis();
-        if (now - lastShownAtMs < MIN_INTERVAL_MS) {
-            return;
+        showIfDue(System.currentTimeMillis(), () -> post(context));
+    }
+
+    /**
+     * @param nowMs current time in milliseconds
+     * @param post posts the notification and returns true only if it was posted
+     * @return true if the notification was posted; the rate-limit timer starts only then
+     */
+    static boolean showIfDue(long nowMs, java.util.function.BooleanSupplier post) {
+        if (nowMs - lastShownAtMs < MIN_INTERVAL_MS) {
+            return false;
         }
-        lastShownAtMs = now;
+        if (!post.getAsBoolean()) {
+            return false;
+        }
+        lastShownAtMs = nowMs;
+        return true;
+    }
+
+    /** For tests: forgets the last time a notification was posted. */
+    static void resetRateLimit() {
+        lastShownAtMs = 0;
+    }
+
+    /**
+     * @param context any context
+     * @return true if the notification was handed to the system, false if notifications are disabled or blocked
+     */
+    private static boolean post(Context context) {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            Log.w(LOGTAG, "notifications are disabled, not posting the auto-connect consent notification");
+            return false;
+        }
 
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         NotificationChannel channel = new NotificationChannel(
@@ -69,9 +101,11 @@ public final class AutoConnectConsentNotification {
                 .build();
         try {
             manager.notify(NOTIFICATION_ID, notification);
+            return true;
         } catch (SecurityException e) {
             // POST_NOTIFICATIONS runtime permission not granted (API 33+)
             Log.w(LOGTAG, "cannot post auto-connect consent notification", e);
+            return false;
         }
     }
 }

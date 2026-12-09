@@ -55,7 +55,7 @@ public final class TrustedNetwork {
     }
 
     /**
-     * Tests whether the currently connected Wi-Fi is this trusted network. A bssid, when set, is the only key compared (case-insensitive); otherwise the ssid must match exactly or after trimming both (so entries saved trimmed by older versions still match).
+     * Tests whether the currently connected Wi-Fi is this trusted network. A bssid, when set, is the only key compared (case-insensitive); otherwise the ssid must match exactly: " Home " and "Home" are different networks.
      *
      * @param currentSsid SSID of the connected network, may be null
      * @param currentBssid BSSID of the connected access point, may be null
@@ -65,10 +65,7 @@ public final class TrustedNetwork {
         if (bssid != null) {
             return bssid.equalsIgnoreCase(currentBssid);
         }
-        if (ssid == null || currentSsid == null) {
-            return false;
-        }
-        return ssid.equals(currentSsid) || ssid.trim().equals(currentSsid.trim());
+        return ssid != null && ssid.equals(currentSsid);
     }
 
     /**

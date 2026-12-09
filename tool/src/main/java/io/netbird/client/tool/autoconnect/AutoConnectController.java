@@ -10,6 +10,7 @@ import io.netbird.client.tool.networks.NetworkAvailabilityListener;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Keeps the engine's connected/disconnected state in sync with the trigger
@@ -64,6 +65,14 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     // True only while the running connection was started by this controller;
     // it alone may be disconnected by it. Cleared by any other connect or stop.
     private volatile boolean autoStarted = false;
+    // Bumped whenever the session changes hands or ends (manual connect/stop,
+    // engine stop), so work queued for an earlier session can tell it is stale.
+    private final AtomicInteger generation = new AtomicInteger();
+    private volatile int retryGeneration;
+    private final Runnable retryRunnable = this::retryAfterConnect;
+    // Set when auto-connect was switched off while its session was still
+    // connecting; the disconnect then happens as soon as it is connected.
+    private volatile boolean disconnectPending = false;
 
     /**
      * @param preferences trigger settings and trusted-network list
@@ -117,6 +126,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     public void dispose() {
         disposed = true;
         scheduler.cancel(reevaluateRunnable);
+        scheduler.cancel(retryRunnable);
     }
 
     /**
@@ -125,7 +135,44 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      * the next network or settings event.
      */
     public void onEngineConnected() {
-        scheduleReevaluate(CONNECT_DEBOUNCE_MS);
+        if (disposed || !autoStarted) {
+            return;
+        }
+        retryGeneration = generation.get();
+        scheduler.cancel(retryRunnable);
+        scheduler.postDelayed(retryRunnable, CONNECT_DEBOUNCE_MS);
+    }
+
+    /**
+     * Runs after a connection completes: only finishes a disconnect that was deferred while
+     * connecting, for the same auto-started session. It never starts a connection, so a manual
+     * stop in the meantime cannot be undone by it.
+     */
+    private void retryAfterConnect() {
+        if (disposed || !autoStarted || retryGeneration != generation.get()) {
+            return;
+        }
+        if (disconnectPending) {
+            disconnectIfOwned();
+            return;
+        }
+        evaluate(false);
+    }
+
+    /**
+     * Called when the last trigger was switched off. Disconnects a session auto-connect started,
+     * immediately if it is connected, otherwise once it is (never mid-connect or mid-login).
+     */
+    public void onAutoConnectDisabled() {
+        if (disposed || !autoStarted || !host.isEngineRunning()) {
+            return;
+        }
+        if (host.isEngineConnected()) {
+            disconnectIfOwned();
+        } else {
+            Log.d(LOGTAG, "auto-connect disabled while connecting, deferring disconnect");
+            disconnectPending = true;
+        }
     }
 
     /**
@@ -136,6 +183,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      */
     public void onSettingsChanged() {
         Log.d(LOGTAG, "settings changed, re-evaluating immediately");
+        disconnectPending = false;
         scheduler.cancel(reevaluateRunnable);
         reevaluateNow();
     }
@@ -145,9 +193,27 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      *
      * @param networkType one of {@link Constants.NetworkType}
      */
-    /** Forgets ownership: called on any manual connect, disconnect or engine stop. */
+    /**
+     * Called on any manual connect or disconnect: forgets ownership and starts a new session
+     * generation, and cancels queued evaluations so none can act on the old session.
+     */
     public void clearOwnership() {
         autoStarted = false;
+        disconnectPending = false;
+        generation.incrementAndGet();
+        scheduler.cancel(reevaluateRunnable);
+        scheduler.cancel(retryRunnable);
+    }
+
+    /**
+     * Called when the engine has stopped, for whatever reason: forgets ownership and ends the
+     * session generation. A queued evaluation is kept, since it may still need to reconnect.
+     */
+    public void onEngineStopped() {
+        autoStarted = false;
+        disconnectPending = false;
+        generation.incrementAndGet();
+        scheduler.cancel(retryRunnable);
     }
 
     /** @return true if the running connection was started by auto-connect rather than the user */
@@ -238,6 +304,13 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      * Compares the current network against the enabled triggers and connects or disconnects the engine accordingly; with no internet it only disconnects if "disconnect on no network" is enabled.
      */
     void reevaluateNow() {
+        evaluate(true);
+    }
+
+    /**
+     * @param allowConnect false to only ever disconnect, never start a connection
+     */
+    private void evaluate(boolean allowConnect) {
         if (disposed || !preferences.isAnyTriggerArmed()) {
             return;
         }
@@ -263,7 +336,9 @@ public class AutoConnectController implements NetworkAvailabilityListener {
                 + " running=" + running + " available=" + availableTypes.keySet()
                 + " validated=" + validatedTypes.keySet());
         if (matches && !running) {
-            connectIfPossible();
+            if (allowConnect) {
+                connectIfPossible();
+            }
         } else if (!matches && running) {
             disconnectIfOwned();
         }
@@ -346,6 +421,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         Log.i(LOGTAG, "network no longer satisfies auto-connect, requesting disconnect");
         host.requestDisconnect();
         autoStarted = false;
+        disconnectPending = false;
     }
 
     /**

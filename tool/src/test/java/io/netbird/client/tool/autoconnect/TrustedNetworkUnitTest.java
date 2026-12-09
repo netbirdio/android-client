@@ -32,10 +32,9 @@ public class TrustedNetworkUnitTest {
     }
 
     @Test
-    public void trimmedEntryStillMatchesPaddedLiveSsidAndViceVersa() {
-        // Entries saved trimmed by older versions must keep matching.
-        assertTrue(new TrustedNetwork("Home", null).matches(" Home ", null));
-        assertTrue(new TrustedNetwork(" Home ", null).matches("Home", null));
+    public void ssidsDifferingOnlyByWhitespaceAreDifferentNetworks() {
+        assertFalse(new TrustedNetwork("Home", null).matches(" Home ", null));
+        assertFalse(new TrustedNetwork(" Home ", null).matches("Home", null));
         assertFalse(new TrustedNetwork("Home", null).matches("Hom e", null));
     }
 
