@@ -12,6 +12,9 @@ public interface AutoConnectHost {
      */
     boolean isEngineRunning();
 
+    /** True only once the engine is fully connected, not while it is still connecting or in the login flow. */
+    boolean isEngineConnected();
+
     /** True when the user has already granted VPN consent (VpnService.prepare() == null). */
     boolean hasVpnConsent();
 

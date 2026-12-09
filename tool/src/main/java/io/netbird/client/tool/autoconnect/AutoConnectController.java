@@ -58,6 +58,9 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     private final Map<Integer, Boolean> availableTypes = new ConcurrentHashMap<>();
     private final Map<Integer, Boolean> validatedTypes = new ConcurrentHashMap<>();
     private volatile boolean hasInternet = true;
+    // True only while the running connection was started by this controller;
+    // it alone may be disconnected by it. Cleared by any other connect or stop.
+    private volatile boolean autoStarted = false;
 
     /**
      * @param preferences trigger settings and trusted-network list
@@ -87,6 +90,16 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      *
      * @param networkType one of {@link Constants.NetworkType}
      */
+    /** Forgets ownership: called on any manual connect, disconnect or engine stop. */
+    public void clearOwnership() {
+        autoStarted = false;
+    }
+
+    /** @return true if the running connection was started by auto-connect rather than the user */
+    public boolean ownsConnection() {
+        return autoStarted;
+    }
+
     @Override
     public void onNetworkAvailable(@Constants.NetworkType int networkType) {
         Log.d(LOGTAG, "network available: type=" + networkType);
@@ -165,8 +178,14 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     /**
      * Compares the current network against the enabled triggers and connects or disconnects the engine accordingly; with no internet it only disconnects if "disconnect on no network" is enabled.
      */
-    private void reevaluateNow() {
+    void reevaluateNow() {
+        if (!preferences.isAnyTriggerArmed()) {
+            return;
+        }
         boolean running = host.isEngineRunning();
+        if (!running) {
+            autoStarted = false;
+        }
 
         if (!hasInternet) {
             boolean shouldDisconnect = preferences.isDisconnectOnNoNetworkEnabled() && running;
@@ -174,7 +193,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
                     + preferences.isDisconnectOnNoNetworkEnabled() + " running=" + running
                     + " -> disconnect=" + shouldDisconnect);
             if (shouldDisconnect) {
-                host.requestDisconnect();
+                disconnectIfOwned();
             }
             return;
         }
@@ -187,8 +206,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         if (matches && !running) {
             connectIfPossible();
         } else if (!matches && running) {
-            Log.i(LOGTAG, "current network no longer matches an enabled trigger, requesting disconnect");
-            host.requestDisconnect();
+            disconnectIfOwned();
         }
     }
 
@@ -251,6 +269,24 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         }
         Log.i(LOGTAG, "trigger matched, requesting connect");
         host.requestConnect();
+        // After requestConnect: starting the engine clears ownership, so setting
+        // it first would be undone.
+        autoStarted = true;
+    }
+
+    /**
+     * Disconnects only a connection this controller started, and only once it
+     * is fully connected, so a manual connection or one still connecting or
+     * logging in is never cancelled.
+     */
+    private void disconnectIfOwned() {
+        if (!autoStarted || !host.isEngineConnected()) {
+            Log.d(LOGTAG, "not disconnecting: autoStarted=" + autoStarted);
+            return;
+        }
+        Log.i(LOGTAG, "network no longer satisfies auto-connect, requesting disconnect");
+        host.requestDisconnect();
+        autoStarted = false;
     }
 
     /**

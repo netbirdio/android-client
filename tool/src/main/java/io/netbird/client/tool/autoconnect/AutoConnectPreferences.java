@@ -32,6 +32,11 @@ public class AutoConnectPreferences {
 
     private final SharedPreferences sharedPref;
 
+    /** For tests: backs the preferences with the given store instead of the app's file. */
+    AutoConnectPreferences(SharedPreferences sharedPref) {
+        this.sharedPref = sharedPref;
+    }
+
     /**
      * @param context any context; opens the private auto-connect preferences file
      */

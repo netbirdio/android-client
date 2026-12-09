@@ -270,10 +270,11 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         if (ACTION_STOP_MONITORING.equals(intent.getAction())) {
             monitoringActive = false;
             if (engineRunner.isRunning()) {
-                // Every trigger just got disabled — auto-connect is fully
-                // off, so drop the connection it was governing too, rather
-                // than leaving it running with nothing managing it anymore.
-                requestDisconnect();
+                // Every trigger just got disabled — drop the connection
+                // auto-connect started, but leave one the user started alone.
+                if (autoConnectController.ownsConnection()) {
+                    requestDisconnect();
+                }
             } else {
                 fgNotification.stopForeground();
                 stopSelf();
@@ -398,6 +399,12 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
     /**
      * {@inheritDoc}
      */
+    /** {@inheritDoc} */
+    @Override
+    public boolean isEngineConnected() {
+        return STATUS_CONNECTED.equals(engineRunner.status());
+    }
+
     @Override
     public boolean hasVpnConsent() {
         return VpnService.prepare(this) == null;
@@ -456,6 +463,7 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
          * @param isAndroidTV whether the device is an Android TV
          */
         public void runEngine(URLOpener urlOpener, boolean isAndroidTV) {
+            autoConnectController.clearOwnership();
             fgNotification.setState(ForegroundNotification.State.CONNECTING);
             fgNotification.startForeground();
             sessionNotification.cancelExpired();
@@ -470,6 +478,7 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         }
 
         public void stopEngine() {
+            autoConnectController.clearOwnership();
             engineRunner.stop();
         }
 
@@ -713,6 +722,7 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
          */
         @Override
         public void onStopped() {
+            autoConnectController.clearOwnership();
             // Set before tearing the notification down: stopForeground can
             // leave the notification on screen briefly (and does leave it when
             // the service keeps running for a rebind), so it must not linger
