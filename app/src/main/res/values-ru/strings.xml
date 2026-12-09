@@ -19,8 +19,8 @@
     <string name="auto_connect_disconnect_on_no_network">Отключаться при отсутствии сети</string>
     <string name="auto_connect_status_active">Активно</string>
     <string name="auto_connect_status_inactive">Неактивно</string>
-    <string name="auto_connect_trusted_networks_description">VPN не будет подключаться автоматически в этих сетях Wi-Fi. Оставьте пустым, чтобы подключаться автоматически к любой сети Wi-Fi.</string>
-    <string name="auto_connect_trusted_networks_empty">Доверенные сети ещё не добавлены. Подключение выполняется автоматически к любой сети Wi-Fi, пока вы не добавите хотя бы одну.</string>
+    <string name="auto_connect_trusted_networks_description">Когда включено «Подключаться по Wi-Fi», VPN не будет подключаться автоматически в этих сетях Wi-Fi. Оставьте пустым, чтобы подключаться автоматически к любой сети Wi-Fi.</string>
+    <string name="auto_connect_trusted_networks_empty">Доверенные сети ещё не добавлены. Когда включено «Подключаться по Wi-Fi», подключение выполняется автоматически к любой сети Wi-Fi, пока вы не добавите хотя бы одну.</string>
     <string name="auto_connect_add_network">Добавить сеть</string>
     <string name="auto_connect_add_network_title">Добавить доверенную сеть</string>
     <string name="auto_connect_ssid_hint">Имя сети (SSID)</string>
@@ -29,6 +29,7 @@
     <string name="auto_connect_grant_location_permission">Предоставьте доступ к геоположению, чтобы использовать текущую сеть</string>
     <string name="auto_connect_error_empty_entry">Введите SSID или BSSID</string>
     <string name="auto_connect_error_invalid_bssid">Введите корректный BSSID, например 00:11:22:33:44:55</string>
+    <string name="auto_connect_error_invalid_ssid">SSID не может быть длиннее 32 байт</string>
     <string name="auto_connect_remove_network_cd">Удалить сеть</string>
     <string name="auto_connect_wifi_not_connected">В данный момент нет подключения к сети Wi-Fi</string>
     <string name="auto_connect_location_permission_warning">Для определения сетей Wi-Fi требуется доступ к геоположению. Без него доверенные сети нельзя сопоставить, и VPN может подключиться к сетям, которые вы хотели исключить.</string>

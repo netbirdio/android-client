@@ -26,5 +26,5 @@
     </plurals>
     <string name="auto_connect_notification_channel_name">自動接続</string>
     <string name="auto_connect_consent_notification_title">自動接続には許可が必要です</string>
-    <string name="auto_connect_consent_notification_text">自動接続の設定に一致するネットワークが検出されましたが、接続するにはNetBirdにVPNの許可が必要です。アプリを開いて許可してください。</string>
+    <string name="auto_connect_consent_notification_text">自動接続するにはNetBirdにVPNの許可が必要です。アプリを開き、接続ボタンをタップして許可の確認画面を表示してください。</string>
 </resources>

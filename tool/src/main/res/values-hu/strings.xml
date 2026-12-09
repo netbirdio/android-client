@@ -26,5 +26,5 @@
     </plurals>
     <string name="auto_connect_notification_channel_name">Automatikus csatlakozás</string>
     <string name="auto_connect_consent_notification_title">Az automatikus csatlakozáshoz engedélyed szükséges</string>
-    <string name="auto_connect_consent_notification_text">Egy, az automatikus csatlakozási beállításaidnak megfelelő hálózatot észleltünk, de a NetBirdnek VPN-engedélyre van szüksége a csatlakozáshoz. Nyisd meg az alkalmazást az engedélyezéshez.</string>
+    <string name="auto_connect_consent_notification_text">A NetBirdnek VPN-engedélyre van szüksége az automatikus csatlakozáshoz. Nyisd meg az alkalmazást, és koppints a csatlakozás gombra az engedélykérés megjelenítéséhez.</string>
 </resources>

@@ -19,8 +19,8 @@
     <string name="auto_connect_disconnect_on_no_network">Disconnetti in assenza di rete</string>
     <string name="auto_connect_status_active">Attivo</string>
     <string name="auto_connect_status_inactive">Inattivo</string>
-    <string name="auto_connect_trusted_networks_description">La VPN non si connetterà automaticamente su queste reti Wi-Fi. Lascia vuoto per connetterti automaticamente a qualsiasi rete Wi-Fi.</string>
-    <string name="auto_connect_trusted_networks_empty">Nessuna rete attendibile ancora aggiunta. Si connette automaticamente a qualsiasi rete Wi-Fi finché non ne aggiungi una.</string>
+    <string name="auto_connect_trusted_networks_description">Quando «Connetti su Wi-Fi» è attivo, la VPN non si connetterà automaticamente su queste reti Wi-Fi. Lascia vuoto per connetterti automaticamente a qualsiasi rete Wi-Fi.</string>
+    <string name="auto_connect_trusted_networks_empty">Nessuna rete attendibile ancora aggiunta. Quando «Connetti su Wi-Fi» è attivo, si connette automaticamente a qualsiasi rete Wi-Fi finché non ne aggiungi una.</string>
     <string name="auto_connect_add_network">Aggiungi rete</string>
     <string name="auto_connect_add_network_title">Aggiungi rete attendibile</string>
     <string name="auto_connect_ssid_hint">Nome rete (SSID)</string>
@@ -29,6 +29,7 @@
     <string name="auto_connect_grant_location_permission">Concedi l\'accesso alla posizione per usare la rete attuale</string>
     <string name="auto_connect_error_empty_entry">Inserisci un SSID o un BSSID</string>
     <string name="auto_connect_error_invalid_bssid">Inserisci un BSSID valido, ad es. 00:11:22:33:44:55</string>
+    <string name="auto_connect_error_invalid_ssid">Un SSID può essere lungo al massimo 32 byte</string>
     <string name="auto_connect_remove_network_cd">Rimuovi rete</string>
     <string name="auto_connect_wifi_not_connected">Al momento non connesso a nessuna rete Wi-Fi</string>
     <string name="auto_connect_location_permission_warning">L\'accesso alla posizione è necessario per identificare le reti Wi-Fi. Senza di esso, le reti attendibili non possono essere verificate e la VPN potrebbe connettersi a reti che volevi escludere.</string>

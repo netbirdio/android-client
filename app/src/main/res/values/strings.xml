@@ -19,8 +19,8 @@
     <string name="auto_connect_status_active">Active</string>
     <string name="auto_connect_status_inactive">Inactive</string>
 
-    <string name="auto_connect_trusted_networks_description">The VPN won\'t auto-connect on these Wi-Fi networks. Leave empty to auto-connect on any Wi-Fi network.</string>
-    <string name="auto_connect_trusted_networks_empty">No trusted networks added yet. Auto-connects on any Wi-Fi network until you add one.</string>
+    <string name="auto_connect_trusted_networks_description">When Connect on Wi-Fi is enabled, the VPN won\'t auto-connect on these Wi-Fi networks. Leave empty to auto-connect on any Wi-Fi network.</string>
+    <string name="auto_connect_trusted_networks_empty">No trusted networks added yet. When Connect on Wi-Fi is enabled, auto-connects on any Wi-Fi network until you add one.</string>
     <string name="auto_connect_add_network">Add network</string>
     <string name="auto_connect_add_network_title">Add trusted network</string>
     <string name="auto_connect_ssid_hint">Network name (SSID)</string>
@@ -29,6 +29,7 @@
     <string name="auto_connect_grant_location_permission">Grant location access to use current network</string>
     <string name="auto_connect_error_empty_entry">Enter an SSID or a BSSID</string>
     <string name="auto_connect_error_invalid_bssid">Enter a valid BSSID, e.g. 00:11:22:33:44:55</string>
+    <string name="auto_connect_error_invalid_ssid">An SSID can be at most 32 bytes long</string>
     <string name="auto_connect_remove_network_cd">Remove network</string>
     <string name="auto_connect_wifi_not_connected">Not currently connected to a Wi-Fi network</string>
     <string name="auto_connect_location_permission_warning">Location access is needed to identify Wi-Fi networks. Without it, trusted networks can\'t be matched and the VPN may connect on networks you meant to exclude.</string>

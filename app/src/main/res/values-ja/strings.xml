@@ -19,8 +19,8 @@
     <string name="auto_connect_disconnect_on_no_network">ネットワークがない場合に切断</string>
     <string name="auto_connect_status_active">有効</string>
     <string name="auto_connect_status_inactive">無効</string>
-    <string name="auto_connect_trusted_networks_description">これらのWi-FiネットワークではVPNが自動接続しません。空欄のままにすると、どのWi-Fiネットワークでも自動接続します。</string>
-    <string name="auto_connect_trusted_networks_empty">信頼できるネットワークはまだ追加されていません。追加するまでは、どのWi-Fiネットワークでも自動接続します。</string>
+    <string name="auto_connect_trusted_networks_description">「Wi-Fi接続時に接続」が有効な場合、これらのWi-FiネットワークではVPNが自動接続しません。空欄のままにすると、どのWi-Fiネットワークでも自動接続します。</string>
+    <string name="auto_connect_trusted_networks_empty">信頼できるネットワークはまだ追加されていません。「Wi-Fi接続時に接続」が有効な場合、追加するまでは、どのWi-Fiネットワークでも自動接続します。</string>
     <string name="auto_connect_add_network">ネットワークを追加</string>
     <string name="auto_connect_add_network_title">信頼できるネットワークを追加</string>
     <string name="auto_connect_ssid_hint">ネットワーク名(SSID)</string>
@@ -29,6 +29,7 @@
     <string name="auto_connect_grant_location_permission">現在のネットワークを使用するには位置情報のアクセスを許可してください</string>
     <string name="auto_connect_error_empty_entry">SSIDまたはBSSIDを入力してください</string>
     <string name="auto_connect_error_invalid_bssid">有効なBSSIDを入力してください(例: 00:11:22:33:44:55)</string>
+    <string name="auto_connect_error_invalid_ssid">SSIDは最大32バイトです</string>
     <string name="auto_connect_remove_network_cd">ネットワークを削除</string>
     <string name="auto_connect_wifi_not_connected">現在Wi-Fiネットワークに接続していません</string>
     <string name="auto_connect_location_permission_warning">Wi-Fiネットワークを識別するには位置情報のアクセスが必要です。これがないと信頼できるネットワークを照合できず、除外したいネットワークにVPNが接続してしまう可能性があります。</string>

@@ -359,6 +359,7 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         networkAvailabilityListener.unsubscribe();
         networkChangeDetector.unsubscribe(networkAvailabilityListener);
         networkChangeDetector.unsubscribe(autoConnectController);
+        autoConnectController.dispose();
         networkChangeDetector.unregisterNetworkCallback();
 
         sessionMonitor.shutdown();

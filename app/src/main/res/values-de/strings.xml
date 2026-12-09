@@ -19,8 +19,8 @@
     <string name="auto_connect_disconnect_on_no_network">Bei fehlendem Netzwerk trennen</string>
     <string name="auto_connect_status_active">Aktiv</string>
     <string name="auto_connect_status_inactive">Inaktiv</string>
-    <string name="auto_connect_trusted_networks_description">Das VPN verbindet sich in diesen WLAN-Netzwerken nicht automatisch. Leer lassen, um dich in jedem WLAN-Netzwerk automatisch zu verbinden.</string>
-    <string name="auto_connect_trusted_networks_empty">Noch keine vertrauenswürdigen Netzwerke hinzugefügt. Verbindet sich automatisch mit jedem WLAN-Netzwerk, bis du eines hinzufügst.</string>
+    <string name="auto_connect_trusted_networks_description">Wenn „Bei WLAN verbinden“ aktiviert ist, verbindet sich das VPN in diesen WLAN-Netzwerken nicht automatisch. Leer lassen, um dich in jedem WLAN-Netzwerk automatisch zu verbinden.</string>
+    <string name="auto_connect_trusted_networks_empty">Noch keine vertrauenswürdigen Netzwerke hinzugefügt. Wenn „Bei WLAN verbinden“ aktiviert ist, verbindet sich das VPN automatisch mit jedem WLAN-Netzwerk, bis du eines hinzufügst.</string>
     <string name="auto_connect_add_network">Netzwerk hinzufügen</string>
     <string name="auto_connect_add_network_title">Vertrauenswürdiges Netzwerk hinzufügen</string>
     <string name="auto_connect_ssid_hint">Netzwerkname (SSID)</string>
@@ -29,6 +29,7 @@
     <string name="auto_connect_grant_location_permission">Standortzugriff gewähren, um das aktuelle Netzwerk zu verwenden</string>
     <string name="auto_connect_error_empty_entry">Gib eine SSID oder eine BSSID ein</string>
     <string name="auto_connect_error_invalid_bssid">Gib eine gültige BSSID ein, z. B. 00:11:22:33:44:55</string>
+    <string name="auto_connect_error_invalid_ssid">Eine SSID darf höchstens 32 Byte lang sein</string>
     <string name="auto_connect_remove_network_cd">Netzwerk entfernen</string>
     <string name="auto_connect_wifi_not_connected">Aktuell nicht mit einem WLAN-Netzwerk verbunden</string>
     <string name="auto_connect_location_permission_warning">Standortzugriff wird benötigt, um WLAN-Netzwerke zu erkennen. Ohne ihn können vertrauenswürdige Netzwerke nicht abgeglichen werden, und das VPN verbindet sich möglicherweise mit Netzwerken, die du ausschließen wolltest.</string>

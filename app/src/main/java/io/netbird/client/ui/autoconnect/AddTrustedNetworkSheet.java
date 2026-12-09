@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 
 import io.netbird.client.R;
 import io.netbird.client.databinding.SheetAddTrustedNetworkBinding;
+import io.netbird.client.tool.autoconnect.TrustedNetwork;
 import io.netbird.client.tool.autoconnect.WifiInfoProvider;
 import io.netbird.client.ui.PermissionRequestState;
 
@@ -72,6 +73,17 @@ public class AddTrustedNetworkSheet extends BottomSheetDialogFragment {
     }
 
     /**
+     * Refreshes the permission buttons, since location may have been granted in Settings while the sheet was open.
+     */
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (binding != null) {
+            updateCurrentNetworkButton();
+        }
+    }
+
+    /**
      * Releases the view binding.
      */
     @Override
@@ -90,7 +102,8 @@ public class AddTrustedNetworkSheet extends BottomSheetDialogFragment {
     }
 
     /**
-     * Fills the SSID/BSSID fields from the connected Wi-Fi, or shows a toast when none can be read.
+     * Replaces both the SSID and BSSID fields from the connected Wi-Fi (clearing a field the network
+     * does not report, so a stale BSSID cannot override the new SSID), or shows a toast when none can be read.
      */
     private void useCurrentNetwork() {
         WifiInfoProvider.WifiSnapshot snapshot = new WifiInfoProvider(requireContext()).currentWifi();
@@ -98,23 +111,26 @@ public class AddTrustedNetworkSheet extends BottomSheetDialogFragment {
             Toast.makeText(requireContext(), R.string.auto_connect_wifi_not_connected, Toast.LENGTH_SHORT).show();
             return;
         }
-        if (snapshot.ssid != null) {
-            binding.editSsid.setText(snapshot.ssid);
-        }
-        if (snapshot.bssid != null) {
-            binding.editBssid.setText(snapshot.bssid);
-        }
+        binding.editSsid.setText(snapshot.ssid != null ? snapshot.ssid : "");
+        binding.editBssid.setText(snapshot.bssid != null ? snapshot.bssid : "");
     }
 
     /**
-     * Validates input (at least one field; BSSID in aa:bb:cc:dd:ee:ff form), then posts the result and dismisses. Invalid input sets a field error and keeps the sheet open.
+     * Validates input (at least one field; SSID at most 32 UTF-8 bytes; BSSID in aa:bb:cc:dd:ee:ff form), then posts the result and dismisses. Invalid input sets a field error and keeps the sheet open.
      */
     private void onSave() {
-        String ssid = binding.editSsid.getText().toString().trim();
+        // The SSID is kept exactly as typed: it may legitimately have leading or
+        // trailing spaces, and the live SSID it is compared with is not trimmed.
+        String ssid = binding.editSsid.getText().toString();
         String bssid = binding.editBssid.getText().toString().trim();
+        boolean ssidBlank = ssid.trim().isEmpty();
 
-        if (ssid.isEmpty() && bssid.isEmpty()) {
+        if (ssidBlank && bssid.isEmpty()) {
             binding.editSsid.setError(getString(R.string.auto_connect_error_empty_entry));
+            return;
+        }
+        if (!ssidBlank && !TrustedNetwork.isValidSsidLength(ssid)) {
+            binding.editSsid.setError(getString(R.string.auto_connect_error_invalid_ssid));
             return;
         }
         if (!bssid.isEmpty() && !BSSID_PATTERN.matcher(bssid).matches()) {
@@ -123,7 +139,7 @@ public class AddTrustedNetworkSheet extends BottomSheetDialogFragment {
         }
 
         Bundle result = new Bundle();
-        result.putString(ARG_SSID, ssid.isEmpty() ? null : ssid);
+        result.putString(ARG_SSID, ssidBlank ? null : ssid);
         result.putString(ARG_BSSID, bssid.isEmpty() ? null : bssid);
         getParentFragmentManager().setFragmentResult(RESULT_KEY, result);
         dismiss();

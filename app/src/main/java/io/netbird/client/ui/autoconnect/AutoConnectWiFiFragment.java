@@ -32,16 +32,21 @@ public class AutoConnectWiFiFragment extends Fragment {
     private FragmentAutoConnectWifiBinding binding;
     private AutoConnectPreferences preferences;
     private TrustedNetworkAdapter adapter;
+    // Location permission state at the last check (0 none, 1 foreground, 2 background-capable);
+    // null until the first check, so opening the screen never syncs by itself.
+    private Integer lastLocationState = null;
 
     private final ActivityResultLauncher<String[]> requestLocationPermissions =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), grantResults -> {
                 updateLocationPermissionBanner();
+                lastLocationState = locationState();
                 AutoConnectArmer.sync(requireContext());
             });
 
     private final ActivityResultLauncher<String> requestBackgroundLocationPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
                 updateLocationPermissionBanner();
+                lastLocationState = locationState();
                 AutoConnectArmer.sync(requireContext());
             });
 
@@ -89,6 +94,8 @@ public class AutoConnectWiFiFragment extends Fragment {
 
     /**
      * Reloads the list and the location banner, since permissions may have changed in Settings.
+     * If the location permission state changed since the last check, re-syncs monitoring so
+     * trusted networks are re-evaluated with the new access; it does nothing when unchanged.
      */
     @Override
     public void onResume() {
@@ -96,7 +103,23 @@ public class AutoConnectWiFiFragment extends Fragment {
         if (preferences != null) {
             refreshList();
             updateLocationPermissionBanner();
+            int state = locationState();
+            boolean changed = lastLocationState != null && lastLocationState != state;
+            lastLocationState = state;
+            if (changed) {
+                AutoConnectArmer.sync(requireContext());
+            }
         }
+    }
+
+    /**
+     * @return 0 without location access, 1 with foreground access, 2 when also usable from the background
+     */
+    private int locationState() {
+        if (!WifiInfoProvider.hasPermission(requireContext())) {
+            return 0;
+        }
+        return WifiInfoProvider.hasBackgroundCapablePermission(requireContext()) ? 2 : 1;
     }
 
     /**

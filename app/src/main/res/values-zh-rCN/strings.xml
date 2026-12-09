@@ -19,8 +19,8 @@
     <string name="auto_connect_disconnect_on_no_network">无网络时断开连接</string>
     <string name="auto_connect_status_active">已启用</string>
     <string name="auto_connect_status_inactive">未启用</string>
-    <string name="auto_connect_trusted_networks_description">VPN 不会在这些 Wi-Fi 网络下自动连接。留空则在任意 Wi-Fi 网络下自动连接。</string>
-    <string name="auto_connect_trusted_networks_empty">尚未添加受信任的网络。在你添加之前，将在任意 Wi-Fi 网络下自动连接。</string>
+    <string name="auto_connect_trusted_networks_description">启用“在 Wi-Fi 下连接”后，VPN 不会在这些 Wi-Fi 网络下自动连接。留空则在任意 Wi-Fi 网络下自动连接。</string>
+    <string name="auto_connect_trusted_networks_empty">尚未添加受信任的网络。启用“在 Wi-Fi 下连接”后，在你添加之前，将在任意 Wi-Fi 网络下自动连接。</string>
     <string name="auto_connect_add_network">添加网络</string>
     <string name="auto_connect_add_network_title">添加受信任的网络</string>
     <string name="auto_connect_ssid_hint">网络名称(SSID)</string>
@@ -29,6 +29,7 @@
     <string name="auto_connect_grant_location_permission">授予位置权限以使用当前网络</string>
     <string name="auto_connect_error_empty_entry">请输入 SSID 或 BSSID</string>
     <string name="auto_connect_error_invalid_bssid">请输入有效的 BSSID，例如 00:11:22:33:44:55</string>
+    <string name="auto_connect_error_invalid_ssid">SSID 最长为 32 字节</string>
     <string name="auto_connect_remove_network_cd">移除网络</string>
     <string name="auto_connect_wifi_not_connected">当前未连接到任何 Wi-Fi 网络</string>
     <string name="auto_connect_location_permission_warning">需要位置权限才能识别 Wi-Fi 网络。如果没有该权限，将无法匹配受信任的网络，VPN 可能会连接到你想排除的网络。</string>

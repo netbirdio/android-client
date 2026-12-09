@@ -30,5 +30,5 @@
     </plurals>
     <string name="auto_connect_notification_channel_name">Auto connect</string>
     <string name="auto_connect_consent_notification_title">Auto connect needs your permission</string>
-    <string name="auto_connect_consent_notification_text">A network matching your auto-connect settings was detected, but NetBird needs VPN permission to connect. Open the app to grant it.</string>
+    <string name="auto_connect_consent_notification_text">NetBird needs VPN permission to auto-connect. Open the app and tap the connect button to see the permission prompt.</string>
 </resources>

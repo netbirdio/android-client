@@ -30,5 +30,5 @@
     </plurals>
     <string name="auto_connect_notification_channel_name">Connexion automatique</string>
     <string name="auto_connect_consent_notification_title">La connexion automatique nécessite votre autorisation</string>
-    <string name="auto_connect_consent_notification_text">Un réseau correspondant à vos paramètres de connexion automatique a été détecté, mais NetBird a besoin de l\'autorisation VPN pour se connecter. Ouvrez l\'application pour l\'accorder.</string>
+    <string name="auto_connect_consent_notification_text">NetBird a besoin de l\'autorisation VPN pour se connecter automatiquement. Ouvrez l\'application et appuyez sur le bouton de connexion pour afficher la demande d\'autorisation.</string>
 </resources>

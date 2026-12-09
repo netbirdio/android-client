@@ -19,8 +19,8 @@
     <string name="auto_connect_disconnect_on_no_network">Bontás, ha nincs hálózat</string>
     <string name="auto_connect_status_active">Aktív</string>
     <string name="auto_connect_status_inactive">Inaktív</string>
-    <string name="auto_connect_trusted_networks_description">A VPN nem csatlakozik automatikusan ezeken a Wi-Fi hálózatokon. Hagyd üresen, hogy bármely Wi-Fi hálózaton automatikusan csatlakozzon.</string>
-    <string name="auto_connect_trusted_networks_empty">Még nincs hozzáadva megbízható hálózat. Bármely Wi-Fi hálózaton automatikusan csatlakozik, amíg nem adsz hozzá egyet.</string>
+    <string name="auto_connect_trusted_networks_description">Ha a „Csatlakozás Wi-Fin” be van kapcsolva, a VPN nem csatlakozik automatikusan ezeken a Wi-Fi hálózatokon. Hagyd üresen, hogy bármely Wi-Fi hálózaton automatikusan csatlakozzon.</string>
+    <string name="auto_connect_trusted_networks_empty">Még nincs hozzáadva megbízható hálózat. Ha a „Csatlakozás Wi-Fin” be van kapcsolva, bármely Wi-Fi hálózaton automatikusan csatlakozik, amíg nem adsz hozzá egyet.</string>
     <string name="auto_connect_add_network">Hálózat hozzáadása</string>
     <string name="auto_connect_add_network_title">Megbízható hálózat hozzáadása</string>
     <string name="auto_connect_ssid_hint">Hálózat neve (SSID)</string>
@@ -29,6 +29,7 @@
     <string name="auto_connect_grant_location_permission">Helyhozzáférés engedélyezése a jelenlegi hálózat használatához</string>
     <string name="auto_connect_error_empty_entry">Adj meg egy SSID-t vagy egy BSSID-t</string>
     <string name="auto_connect_error_invalid_bssid">Adj meg egy érvényes BSSID-t, pl. 00:11:22:33:44:55</string>
+    <string name="auto_connect_error_invalid_ssid">Az SSID legfeljebb 32 bájt hosszú lehet</string>
     <string name="auto_connect_remove_network_cd">Hálózat eltávolítása</string>
     <string name="auto_connect_wifi_not_connected">Jelenleg nincs Wi-Fi hálózathoz csatlakozva</string>
     <string name="auto_connect_location_permission_warning">A Wi-Fi hálózatok azonosításához helyhozzáférés szükséges. Enélkül a megbízható hálózatok nem egyeztethetők, és a VPN olyan hálózatokhoz is csatlakozhat, amelyeket ki szerettél volna zárni.</string>

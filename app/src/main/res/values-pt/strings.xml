@@ -19,8 +19,8 @@
     <string name="auto_connect_disconnect_on_no_network">Desconectar sem rede</string>
     <string name="auto_connect_status_active">Ativo</string>
     <string name="auto_connect_status_inactive">Inativo</string>
-    <string name="auto_connect_trusted_networks_description">A VPN não se conectará automaticamente nessas redes Wi-Fi. Deixe em branco para conectar automaticamente a qualquer rede Wi-Fi.</string>
-    <string name="auto_connect_trusted_networks_empty">Nenhuma rede confiável adicionada ainda. Conecta automaticamente a qualquer rede Wi-Fi até que você adicione uma.</string>
+    <string name="auto_connect_trusted_networks_description">Quando «Conectar via Wi-Fi» está ativado, a VPN não se conectará automaticamente nessas redes Wi-Fi. Deixe em branco para conectar automaticamente a qualquer rede Wi-Fi.</string>
+    <string name="auto_connect_trusted_networks_empty">Nenhuma rede confiável adicionada ainda. Quando «Conectar via Wi-Fi» está ativado, conecta automaticamente a qualquer rede Wi-Fi até que você adicione uma.</string>
     <string name="auto_connect_add_network">Adicionar rede</string>
     <string name="auto_connect_add_network_title">Adicionar rede confiável</string>
     <string name="auto_connect_ssid_hint">Nome da rede (SSID)</string>
@@ -29,6 +29,7 @@
     <string name="auto_connect_grant_location_permission">Conceda acesso à localização para usar a rede atual</string>
     <string name="auto_connect_error_empty_entry">Digite um SSID ou um BSSID</string>
     <string name="auto_connect_error_invalid_bssid">Digite um BSSID válido, por ex. 00:11:22:33:44:55</string>
+    <string name="auto_connect_error_invalid_ssid">Um SSID pode ter no máximo 32 bytes</string>
     <string name="auto_connect_remove_network_cd">Remover rede</string>
     <string name="auto_connect_wifi_not_connected">No momento não conectado a nenhuma rede Wi-Fi</string>
     <string name="auto_connect_location_permission_warning">O acesso à localização é necessário para identificar redes Wi-Fi. Sem ele, as redes confiáveis não podem ser verificadas e a VPN pode se conectar a redes que você queria excluir.</string>

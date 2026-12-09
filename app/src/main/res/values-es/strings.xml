@@ -19,8 +19,8 @@
     <string name="auto_connect_disconnect_on_no_network">Desconectar sin red</string>
     <string name="auto_connect_status_active">Activo</string>
     <string name="auto_connect_status_inactive">Inactivo</string>
-    <string name="auto_connect_trusted_networks_description">La VPN no se conectará automáticamente en estas redes Wi-Fi. Déjalo vacío para conectarte automáticamente a cualquier red Wi-Fi.</string>
-    <string name="auto_connect_trusted_networks_empty">Aún no se han añadido redes de confianza. Se conecta automáticamente a cualquier red Wi-Fi hasta que añadas una.</string>
+    <string name="auto_connect_trusted_networks_description">Cuando «Conectar con Wi-Fi» está activado, la VPN no se conectará automáticamente en estas redes Wi-Fi. Déjalo vacío para conectarte automáticamente a cualquier red Wi-Fi.</string>
+    <string name="auto_connect_trusted_networks_empty">Aún no se han añadido redes de confianza. Cuando «Conectar con Wi-Fi» está activado, se conecta automáticamente a cualquier red Wi-Fi hasta que añadas una.</string>
     <string name="auto_connect_add_network">Añadir red</string>
     <string name="auto_connect_add_network_title">Añadir red de confianza</string>
     <string name="auto_connect_ssid_hint">Nombre de red (SSID)</string>
@@ -29,6 +29,7 @@
     <string name="auto_connect_grant_location_permission">Conceder acceso a la ubicación para usar la red actual</string>
     <string name="auto_connect_error_empty_entry">Introduce un SSID o un BSSID</string>
     <string name="auto_connect_error_invalid_bssid">Introduce un BSSID válido, p. ej. 00:11:22:33:44:55</string>
+    <string name="auto_connect_error_invalid_ssid">Un SSID puede tener como máximo 32 bytes</string>
     <string name="auto_connect_remove_network_cd">Eliminar red</string>
     <string name="auto_connect_wifi_not_connected">Actualmente no conectado a ninguna red Wi-Fi</string>
     <string name="auto_connect_location_permission_warning">Se necesita acceso a la ubicación para identificar redes Wi-Fi. Sin él, las redes de confianza no se pueden verificar y la VPN podría conectarse a redes que querías excluir.</string>

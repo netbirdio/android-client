@@ -19,8 +19,8 @@
     <string name="auto_connect_disconnect_on_no_network">Se déconnecter en l\'absence de réseau</string>
     <string name="auto_connect_status_active">Actif</string>
     <string name="auto_connect_status_inactive">Inactif</string>
-    <string name="auto_connect_trusted_networks_description">Le VPN ne se connectera pas automatiquement sur ces réseaux Wi-Fi. Laissez vide pour vous connecter automatiquement à n\'importe quel réseau Wi-Fi.</string>
-    <string name="auto_connect_trusted_networks_empty">Aucun réseau de confiance ajouté pour le moment. Se connecte automatiquement à n\'importe quel réseau Wi-Fi tant que vous n\'en ajoutez pas.</string>
+    <string name="auto_connect_trusted_networks_description">Lorsque « Se connecter en Wi-Fi » est activé, le VPN ne se connectera pas automatiquement sur ces réseaux Wi-Fi. Laissez vide pour vous connecter automatiquement à n\'importe quel réseau Wi-Fi.</string>
+    <string name="auto_connect_trusted_networks_empty">Aucun réseau de confiance ajouté pour le moment. Lorsque « Se connecter en Wi-Fi » est activé, se connecte automatiquement à n\'importe quel réseau Wi-Fi tant que vous n\'en ajoutez pas.</string>
     <string name="auto_connect_add_network">Ajouter un réseau</string>
     <string name="auto_connect_add_network_title">Ajouter un réseau de confiance</string>
     <string name="auto_connect_ssid_hint">Nom du réseau (SSID)</string>
@@ -29,6 +29,7 @@
     <string name="auto_connect_grant_location_permission">Autoriser l\'accès à la localisation pour utiliser le réseau actuel</string>
     <string name="auto_connect_error_empty_entry">Saisissez un SSID ou un BSSID</string>
     <string name="auto_connect_error_invalid_bssid">Saisissez un BSSID valide, par ex. 00:11:22:33:44:55</string>
+    <string name="auto_connect_error_invalid_ssid">Un SSID ne peut pas dépasser 32 octets</string>
     <string name="auto_connect_remove_network_cd">Supprimer le réseau</string>
     <string name="auto_connect_wifi_not_connected">Actuellement non connecté à un réseau Wi-Fi</string>
     <string name="auto_connect_location_permission_warning">L\'accès à la localisation est nécessaire pour identifier les réseaux Wi-Fi. Sans cela, les réseaux de confiance ne peuvent pas être vérifiés et le VPN risque de se connecter à des réseaux que vous vouliez exclure.</string>
