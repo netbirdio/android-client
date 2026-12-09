@@ -27,9 +27,18 @@ public final class AutoConnectConsentNotification {
 
     private static volatile long lastShownAtMs = 0;
 
+    /**
+     * Not instantiable; all members are static.
+     */
     private AutoConnectConsentNotification() {
     }
 
+    /**
+     * Posts the "VPN permission needed" notification, at most once per ten minutes. Tapping it opens MainActivity.
+     * Silently logs if the POST_NOTIFICATIONS permission is missing.
+     *
+     * @param context any context; used to build and post the notification
+     */
     public static void show(Context context) {
         long now = System.currentTimeMillis();
         if (now - lastShownAtMs < MIN_INTERVAL_MS) {

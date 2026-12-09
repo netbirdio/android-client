@@ -13,6 +13,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
+/**
+ * Watches connectivity and reports per-transport availability, validation, default-network changes and overall internet availability to every subscribed {@link NetworkAvailabilityListener}.
+ */
 public class NetworkChangeDetector {
     private static final String LOGTAG = NetworkChangeDetector.class.getSimpleName();
     // Transport we do not classify (e.g. bluetooth tethering); such networks
@@ -37,12 +40,19 @@ public class NetworkChangeDetector {
     private final Object internetStateLock = new Object();
     private boolean internetAvailable = true;
 
+    /**
+     * @param connectivityManager system service used to register callbacks and query capabilities
+     */
     public NetworkChangeDetector(ConnectivityManager connectivityManager) {
         this.connectivityManager = connectivityManager;
         initNetworkCallback();
         initDefaultNetworkCallback();
     }
 
+    /**
+     * @param network the network to classify
+     * @return a {@link Constants.NetworkType} (Wi-Fi, mobile or Ethernet), or TYPE_UNCLASSIFIED if unknown
+     */
     private int classifyTransport(Network network) {
         var capabilities = connectivityManager.getNetworkCapabilities(network);
         if (capabilities == null) return TYPE_UNCLASSIFIED;
@@ -61,8 +71,16 @@ public class NetworkChangeDetector {
         return TYPE_UNCLASSIFIED;
     }
 
+    /**
+     * Builds the per-network callback that tracks internet-capable networks and forwards transport availability, loss and validation changes to all listeners.
+     */
     private void initNetworkCallback() {
         networkCallback = new ConnectivityManager.NetworkCallback() {
+            /**
+             * Tracks the network, seeds its validation state and notifies listeners of the transport (and validation, if changed).
+             *
+             * @param network the newly available network
+             */
             @Override
             public void onAvailable(@NonNull Network network) {
                 int type = classifyTransport(network);
@@ -86,6 +104,11 @@ public class NetworkChangeDetector {
                 updateInternetAvailability();
             }
 
+            /**
+             * Stops tracking the network and reports the transport as lost only if no other network of that type remains.
+             *
+             * @param network the lost network
+             */
             @Override
             public void onLost(@NonNull Network network) {
                 Integer type = availableNetworks.remove(network);
@@ -103,6 +126,12 @@ public class NetworkChangeDetector {
                 updateInternetAvailability();
             }
 
+            /**
+             * Notifies listeners when the network's validated state flips.
+             *
+             * @param network the network whose capabilities changed
+             * @param networkCapabilities its new capabilities
+             */
             @Override
             public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {
                 super.onCapabilitiesChanged(network, networkCapabilities);
@@ -137,6 +166,9 @@ public class NetworkChangeDetector {
     // accepted cost is that a captive-portal network counts as internet until
     // its login completes, so the client shows Connecting there instead of
     // NO_NETWORK.
+    /**
+     * Notifies listeners when the device moves between having an internet-capable network and having none. Only NET_CAPABILITY_INTERNET is required, not VALIDATED, so transient validation loss during handovers is not reported as offline; a captive-portal network therefore counts as available.
+     */
     private void updateInternetAvailability() {
         boolean available = !availableNetworks.isEmpty();
         synchronized (internetStateLock) {
@@ -151,6 +183,9 @@ public class NetworkChangeDetector {
         }
     }
 
+    /**
+     * @return true if any non-VPN internet-capable network is currently available
+     */
     public boolean hasInternetConnectivity() {
         synchronized (internetStateLock) {
             return internetAvailable;
@@ -160,6 +195,9 @@ public class NetworkChangeDetector {
     // Synchronous snapshot used only for seeding: getAllNetworks() is
     // deprecated in favor of callback tracking, but the seed runs before any
     // callback can have fired and there is no other synchronous enumeration.
+    /**
+     * @return true if the device currently has at least one internet-capable, non-VPN network
+     */
     private boolean hasNonVpnInternetNetwork() {
         for (Network network : connectivityManager.getAllNetworks()) {
             NetworkCapabilities caps = connectivityManager.getNetworkCapabilities(network);
@@ -174,8 +212,16 @@ public class NetworkChangeDetector {
         return false;
     }
 
+    /**
+     * Builds the callback that reports the transport type of the default (non-VPN) network to listeners while it is active.
+     */
     private void initDefaultNetworkCallback() {
         defaultNetworkCallback = new ConnectivityManager.NetworkCallback() {
+            /**
+             * Reports the new default network's transport (Wi-Fi, mobile or Ethernet) to listeners; ignores VPN networks and events while the callback is inactive.
+             *
+             * @param network the new default network
+             */
             @Override
             public void onAvailable(@NonNull Network network) {
                 boolean notify = false;
@@ -219,6 +265,9 @@ public class NetworkChangeDetector {
         };
     }
 
+    /**
+     * Seeds the internet-availability state from the current networks, then registers both network callbacks.
+     */
     public void registerNetworkCallback() {
         // Seed the availability state before callbacks arrive: when the device
         // starts with no connectivity at all (e.g. airplane mode), no
@@ -239,6 +288,9 @@ public class NetworkChangeDetector {
         }
     }
 
+    /**
+     * Unregisters both callbacks (logging failures) and clears tracked network state.
+     */
     public void unregisterNetworkCallback() {
         try {
             connectivityManager.unregisterNetworkCallback(networkCallback);
@@ -257,10 +309,18 @@ public class NetworkChangeDetector {
         validatedNetworks.clear();
     }
 
+    /**
+     * Adds a listener; every registered listener receives each event.
+     *
+     * @param listener the listener to add
+     */
     public void subscribe(NetworkAvailabilityListener listener) {
         listeners.add(listener);
     }
 
+    /**
+     * @param listener the listener to remove; no-op if not registered
+     */
     public void unsubscribe(NetworkAvailabilityListener listener) {
         listeners.remove(listener);
     }

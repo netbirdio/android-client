@@ -32,6 +32,9 @@ import io.netbird.client.tool.autoconnect.AutoConnectArmer;
 import io.netbird.client.tool.autoconnect.AutoConnectPreferences;
 import io.netbird.client.ui.PermissionRequestState;
 
+/**
+ * Auto-connect hub screen: toggles for Wi-Fi, mobile data, Ethernet and disconnect-on-no-network, plus banners for the battery-optimization and notification permissions.
+ */
 public class AutoConnectFragment extends Fragment {
 
     private FragmentAutoConnectBinding binding;
@@ -49,6 +52,11 @@ public class AutoConnectFragment extends Fragment {
                 }
             });
 
+    /**
+     * Inflates the layout.
+     *
+     * @return the root view
+     */
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
@@ -56,6 +64,12 @@ public class AutoConnectFragment extends Fragment {
         return binding.getRoot();
     }
 
+    /**
+     * Binds the toggles to {@link AutoConnectPreferences} and wires the banner buttons.
+     *
+     * @param view the inflated root view
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -101,6 +115,9 @@ public class AutoConnectFragment extends Fragment {
         });
     }
 
+    /**
+     * Refreshes the Wi-Fi switch and permission banners, which may have changed while away.
+     */
     @Override
     public void onResume() {
         super.onResume();
@@ -112,12 +129,18 @@ public class AutoConnectFragment extends Fragment {
         }
     }
 
+    /**
+     * Releases the view binding.
+     */
     @Override
     public void onDestroyView() {
         super.onDestroyView();
         binding = null;
     }
 
+    /**
+     * Refreshes both the battery-optimization and notification banners.
+     */
     private void updatePermissionBanners() {
         updateBatteryOptimizationBanner();
         updateNotificationPermissionBanner();

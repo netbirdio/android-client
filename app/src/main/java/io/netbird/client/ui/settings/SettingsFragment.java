@@ -41,6 +41,12 @@ public class SettingsFragment extends Fragment {
         return binding.getRoot();
     }
 
+    /**
+     * Wires the settings rows to their destinations, including the auto-connect screen and language picker.
+     *
+     * @param view the inflated root view
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -112,6 +118,9 @@ public class SettingsFragment extends Fragment {
         }
     }
 
+    /**
+     * Refreshes the profile name, language label and auto-connect status.
+     */
     @Override
     public void onResume() {
         super.onResume();
@@ -138,6 +147,9 @@ public class SettingsFragment extends Fragment {
         }
     }
 
+    /**
+     * Shows "active" when any auto-connect trigger is enabled, otherwise "inactive".
+     */
     private void updateAutoConnectStatus() {
         if (binding == null) return;
         boolean armed = new AutoConnectPreferences(requireContext()).isAnyTriggerArmed();

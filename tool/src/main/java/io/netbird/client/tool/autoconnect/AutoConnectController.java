@@ -59,6 +59,11 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     private final Map<Integer, Boolean> validatedTypes = new ConcurrentHashMap<>();
     private volatile boolean hasInternet = true;
 
+    /**
+     * @param preferences trigger settings and trusted-network list
+     * @param wifiInfoProvider source of the current Wi-Fi SSID/BSSID
+     * @param host the engine operations to drive
+     */
     public AutoConnectController(AutoConnectPreferences preferences, WifiInfoProvider wifiInfoProvider, AutoConnectHost host) {
         this.preferences = preferences;
         this.wifiInfoProvider = wifiInfoProvider;
@@ -77,6 +82,11 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         reevaluateNow();
     }
 
+    /**
+     * Records the transport as available and schedules a debounced re-evaluation.
+     *
+     * @param networkType one of {@link Constants.NetworkType}
+     */
     @Override
     public void onNetworkAvailable(@Constants.NetworkType int networkType) {
         Log.d(LOGTAG, "network available: type=" + networkType);
@@ -84,6 +94,11 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         scheduleReevaluate(CONNECT_DEBOUNCE_MS);
     }
 
+    /**
+     * Forgets the transport (available and validated) and schedules a debounced re-evaluation.
+     *
+     * @param networkType one of {@link Constants.NetworkType}
+     */
     @Override
     public void onNetworkLost(@Constants.NetworkType int networkType) {
         Log.d(LOGTAG, "network lost: type=" + networkType);
@@ -92,6 +107,12 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         scheduleReevaluate(CONNECT_DEBOUNCE_MS);
     }
 
+    /**
+     * Tracks whether the transport has validated internet access and schedules a debounced re-evaluation.
+     *
+     * @param networkType one of {@link Constants.NetworkType}
+     * @param validated true once the network is validated, false when it loses validation
+     */
     @Override
     public void onNetworkValidated(@Constants.NetworkType int networkType, boolean validated) {
         Log.d(LOGTAG, "network validated: type=" + networkType + " validated=" + validated);
@@ -103,6 +124,12 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         scheduleReevaluate(CONNECT_DEBOUNCE_MS);
     }
 
+    /**
+     * Only nudges a re-evaluation; see the class doc for why this signal is not trusted on its own.
+     *
+     * @param networkType transport of the new default network
+     * @param networkHandle OS handle of the new default network
+     */
     @Override
     public void onDefaultNetworkTypeChanged(@Constants.NetworkType int networkType, long networkHandle) {
         // Supplementary nudge only (e.g. a same-type AP-to-AP handover,
@@ -113,6 +140,11 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         scheduleReevaluate(CONNECT_DEBOUNCE_MS);
     }
 
+    /**
+     * Stores overall internet reachability and schedules a re-evaluation, using the longer disconnect grace period when it is lost.
+     *
+     * @param available true if any network currently has internet
+     */
     @Override
     public void onInternetAvailabilityChanged(boolean available) {
         Log.d(LOGTAG, "internet availability changed: " + available);
@@ -120,11 +152,19 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         scheduleReevaluate(available ? CONNECT_DEBOUNCE_MS : DISCONNECT_GRACE_MS);
     }
 
+    /**
+     * Replaces any pending re-evaluation with one that runs after the delay.
+     *
+     * @param delayMs delay in milliseconds
+     */
     private void scheduleReevaluate(long delayMs) {
         handler.removeCallbacks(reevaluateRunnable);
         handler.postDelayed(reevaluateRunnable, delayMs);
     }
 
+    /**
+     * Compares the current network against the enabled triggers and connects or disconnects the engine accordingly; with no internet it only disconnects if "disconnect on no network" is enabled.
+     */
     private void reevaluateNow() {
         boolean running = host.isEngineRunning();
 
@@ -167,6 +207,10 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         return bestOf(availableTypes);
     }
 
+    /**
+     * @param types transports to choose among
+     * @return the highest-preference transport present (Ethernet, Wi-Fi, mobile), or UNKNOWN_TYPE if none
+     */
     private int bestOf(Map<Integer, Boolean> types) {
         if (types.containsKey(Constants.NetworkType.ETHERNET)) return Constants.NetworkType.ETHERNET;
         if (types.containsKey(Constants.NetworkType.WIFI)) return Constants.NetworkType.WIFI;
@@ -174,6 +218,10 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         return UNKNOWN_TYPE;
     }
 
+    /**
+     * @param type a {@link Constants.NetworkType} value or UNKNOWN_TYPE
+     * @return true if the trigger for that transport is enabled (and, for Wi-Fi, the network is not exempt)
+     */
     private boolean triggerMatches(int type) {
         switch (type) {
             case Constants.NetworkType.WIFI:
@@ -190,6 +238,9 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         }
     }
 
+    /**
+     * Requests a connect, or notifies the user instead when VPN consent is missing.
+     */
     private void connectIfPossible() {
         if (!host.hasVpnConsent()) {
             // Only an Activity can show the system VPN-consent dialog; a

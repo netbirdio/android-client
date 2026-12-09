@@ -154,6 +154,11 @@ class ForegroundNotification {
         return 60_000L;
     }
 
+    /**
+     * Builds the persistent notification for the current state. Tapping opens MainActivity, and while login is required it carries {@link VPNService#ACTION_LOGIN_REQUIRED} so the tap starts the interactive login.
+     *
+     * @return the notification to post as the foreground notification
+     */
     private Notification buildNotification() {
         String channelId = service.getPackageName();
         NotificationChannel channel = new NotificationChannel(
@@ -208,6 +213,9 @@ class ForegroundNotification {
         return builder.build();
     }
 
+    /**
+     * @return the string resource describing the current state, defaulting to "connected"
+     */
     private int statusText() {
         switch (state) {
             case CONNECTING:

@@ -17,9 +17,17 @@ import io.netbird.client.tool.VPNService;
 public final class AutoConnectArmer {
     private static final String LOGTAG = "AutoConnect";
 
+    /**
+     * Not instantiable; all members are static.
+     */
     private AutoConnectArmer() {
     }
 
+    /**
+     * Starts the monitoring service when any trigger is enabled and stops it otherwise.
+     *
+     * @param context any context; used to read preferences and address {@link VPNService}
+     */
     public static void sync(Context context) {
         AutoConnectPreferences preferences = new AutoConnectPreferences(context);
         boolean armed = preferences.isAnyTriggerArmed();

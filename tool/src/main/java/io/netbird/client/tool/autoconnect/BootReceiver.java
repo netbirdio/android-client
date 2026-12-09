@@ -20,6 +20,13 @@ import io.netbird.client.tool.VPNService;
 public class BootReceiver extends BroadcastReceiver {
     private static final String LOGTAG = "AutoConnectBootReceiver";
 
+    /**
+     * Re-arms monitoring on BOOT_COMPLETED or MY_PACKAGE_REPLACED when a trigger is enabled.
+     * If VPN consent is missing it posts the consent notification instead, since consent cannot be requested from the background.
+     *
+     * @param context receiver context
+     * @param intent the broadcast; other actions are ignored
+     */
     @Override
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();

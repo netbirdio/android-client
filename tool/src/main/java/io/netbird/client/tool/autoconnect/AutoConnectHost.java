@@ -7,6 +7,9 @@ package io.netbird.client.tool.autoconnect;
  * internals directly.
  */
 public interface AutoConnectHost {
+    /**
+     * @return true while the NetBird engine is running (connected or connecting)
+     */
     boolean isEngineRunning();
 
     /** True when the user has already granted VPN consent (VpnService.prepare() == null). */
@@ -15,6 +18,9 @@ public interface AutoConnectHost {
     /** Connects the currently-active profile without an interactive login flow. */
     void requestConnect();
 
+    /**
+     * Stops the engine without any user interaction.
+     */
     void requestDisconnect();
 
     /** Consent is missing/revoked and can only be granted from an Activity; let the user know. */

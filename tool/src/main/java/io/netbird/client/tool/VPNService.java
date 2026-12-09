@@ -83,6 +83,9 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
     // whether the engine itself is currently connected.
     private boolean monitoringActive = false;
 
+    /**
+     * Sets up the engine, notifications, network monitoring and the auto-connect controller, which is subscribed to network changes alongside the engine's own listener.
+     */
     @Override
     public void onCreate() {
         super.onCreate();
@@ -226,6 +229,14 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         engineRunner.restart();
     }
 
+    /**
+     * Handles service start requests: ACTION_START_MONITORING arms background monitoring and re-evaluates triggers, ACTION_STOP_MONITORING disarms it (disconnecting a running engine), and a null intent after a process restart re-arms monitoring if any trigger is enabled.
+     *
+     * @param intent the start intent, or null after a process restart
+     * @param flags delivery flags
+     * @param startId id of this start request
+     * @return START_STICKY while monitoring should survive process death, otherwise START_NOT_STICKY
+     */
     @Override
     public int onStartCommand(@Nullable final Intent intent, final int flags, final int startId) {
         Log.d(LOGTAG, "onStartCommand");
@@ -301,6 +312,12 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         return myBinder;
     }
 
+    /**
+     * Stops the service when the last client unbinds, unless the engine is running or auto-connect monitoring is active.
+     *
+     * @param intent the intent used to bind
+     * @return false; onRebind is not needed
+     */
     @Override
     public boolean onUnbind(Intent intent) {
         Log.d(LOGTAG, "unbind from activity");
@@ -310,6 +327,9 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         return false; // false means do not call onRebind
     }
 
+    /**
+     * Unsubscribes the engine and auto-connect listeners, unregisters the network callbacks and stops the engine.
+     */
     @Override
     public void onDestroy() {
         super.onDestroy();
@@ -364,16 +384,25 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
     // AutoConnectHost — lets AutoConnectController drive the engine without
     // depending on VPNService internals directly.
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean isEngineRunning() {
         return engineRunner.isRunning();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean hasVpnConsent() {
         return VpnService.prepare(this) == null;
     }
 
+    /**
+     * Starts the active profile's engine without an interactive login flow.
+     */
     @Override
     public void requestConnect() {
         Log.i(LOGTAG, "AutoConnect: requestConnect() — starting engine");
@@ -383,12 +412,18 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         ((MyLocalBinder) myBinder).runEngine(null, false);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void requestDisconnect() {
         Log.i(LOGTAG, "AutoConnect: requestDisconnect() — stopping engine");
         ((MyLocalBinder) myBinder).stopEngine();
     }
 
+    /**
+     * Shows the rate-limited "VPN permission needed" notification.
+     */
     @Override
     public void notifyConsentRequired() {
         AutoConnectConsentNotification.show(this);
@@ -408,6 +443,12 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
             return VpnService.prepare(context);
         }
 
+        /**
+         * Starts the engine and shows the connecting notification, then re-syncs auto-connect monitoring with the stored preferences.
+         *
+         * @param urlOpener opens login URLs, or null for non-interactive starts
+         * @param isAndroidTV whether the device is an Android TV
+         */
         public void runEngine(URLOpener urlOpener, boolean isAndroidTV) {
             fgNotification.setState(ForegroundNotification.State.CONNECTING);
             fgNotification.startForeground();
@@ -636,6 +677,9 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         public void onDisconnecting() {
         }
 
+        /**
+         * Shows MONITORING if auto-connect monitoring is active, otherwise DISCONNECTED.
+         */
         @Override
         public void onDisconnected() {
             fgNotification.setState(monitoringActive
@@ -658,6 +702,9 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
             sessionMonitor.onStateChanged();
         }
 
+        /**
+         * Updates the notification after the engine stops: keeps a login prompt if login is required, keeps the monitoring notification up if monitoring is active, and otherwise removes the foreground notification.
+         */
         @Override
         public void onStopped() {
             // Set before tearing the notification down: stopForeground can
@@ -691,6 +738,11 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
             SessionWarningScheduler.cancelAll(VPNService.this);
         }
 
+        /**
+         * Shows the login prompt or, for other errors, MONITORING or ERROR; the notification is kept (re-posted) when login is required or monitoring is active.
+         *
+         * @param msg the engine error message
+         */
         @Override
         public void onError(String msg) {
             // An expired session surfaces here first (the run loop gives up

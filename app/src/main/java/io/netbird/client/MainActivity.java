@@ -404,6 +404,11 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
     // The persistent notification's "Extend session" action, and the
     // login-required notification's tap action, land here; the activity is
     // singleTask, so a running instance gets them via onNewIntent.
+    /**
+     * Handles notification actions. ACTION_EXTEND_SESSION and ACTION_LOGIN_REQUIRED are consumed and run immediately, or deferred until the service binding is up.
+     *
+     * @param intent the delivered intent; null is ignored
+     */
     private void handleSessionIntent(Intent intent) {
         if (intent == null) {
             return;

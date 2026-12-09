@@ -22,9 +22,17 @@ import androidx.fragment.app.Fragment;
 public final class PermissionRequestState {
     private static final String PREFS_NAME = "netbird_permission_requests";
 
+    /**
+     * Not instantiable; all members are static.
+     */
     private PermissionRequestState() {
     }
 
+    /**
+     * @param fragment fragment used for context and the rationale check
+     * @param permission the runtime permission to check
+     * @return true if the permission is not granted, was requested before, and the system will no longer show its dialog
+     */
     public static boolean isPermanentlyDenied(Fragment fragment, String permission) {
         Context context = fragment.requireContext();
         if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED) {
@@ -34,6 +42,12 @@ public final class PermissionRequestState {
         return askedBefore && !fragment.shouldShowRequestPermissionRationale(permission);
     }
 
+    /**
+     * Records that the permission has been requested at least once.
+     *
+     * @param context any context
+     * @param permission the runtime permission that was requested
+     */
     public static void markRequested(Context context, String permission) {
         prefs(context).edit().putBoolean(permission, true).apply();
     }
@@ -54,6 +68,9 @@ public final class PermissionRequestState {
         }
     }
 
+    /**
+     * @return the preferences file holding the requested-permission history
+     */
     private static SharedPreferences prefs(Context context) {
         return context.getApplicationContext()
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);

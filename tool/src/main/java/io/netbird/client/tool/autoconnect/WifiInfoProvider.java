@@ -22,10 +22,17 @@ public class WifiInfoProvider {
 
     private final Context context;
 
+    /**
+     * @param context any context; the application context is retained
+     */
     public WifiInfoProvider(Context context) {
         this.context = context.getApplicationContext();
     }
 
+    /**
+     * @param context any context
+     * @return true if ACCESS_FINE_LOCATION is granted
+     */
     public static boolean hasPermission(Context context) {
         return ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED;
@@ -52,6 +59,11 @@ public class WifiInfoProvider {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
+    /**
+     * Reads the connected Wi-Fi identity, treating Android's masked placeholder SSID/BSSID as absent.
+     *
+     * @return the SSID/BSSID, or null if permission is missing, Wi-Fi is unavailable, or both values are masked
+     */
     @Nullable
     public WifiSnapshot currentWifi() {
         if (!hasPermission(context)) {
@@ -80,6 +92,9 @@ public class WifiInfoProvider {
         return new WifiSnapshot(ssid, bssid);
     }
 
+    /**
+     * @return value without the surrounding double quotes Android adds to SSIDs, or the value unchanged if not quoted
+     */
     @Nullable
     private static String stripQuotes(@Nullable String value) {
         if (value == null) return null;
@@ -89,12 +104,19 @@ public class WifiInfoProvider {
         return value;
     }
 
+    /**
+     * Immutable SSID/BSSID pair of the connected Wi-Fi network; either field may be null but not both.
+     */
     public static final class WifiSnapshot {
         @Nullable
         public final String ssid;
         @Nullable
         public final String bssid;
 
+        /**
+         * @param ssid network name, or null if unknown
+         * @param bssid access point address, or null if unknown
+         */
         WifiSnapshot(@Nullable String ssid, @Nullable String bssid) {
             this.ssid = ssid;
             this.bssid = bssid;

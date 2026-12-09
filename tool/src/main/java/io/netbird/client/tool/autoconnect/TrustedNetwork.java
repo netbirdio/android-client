@@ -24,11 +24,20 @@ public final class TrustedNetwork {
     @Nullable
     public final String bssid;
 
+    /**
+     * Creates a trusted network; ssid is trimmed (blank becomes null) and bssid is trimmed and upper-cased.
+     *
+     * @param ssid network name, or null to match by bssid only
+     * @param bssid access point address, or null to match by ssid only
+     */
     public TrustedNetwork(@Nullable String ssid, @Nullable String bssid) {
         this.ssid = normalize(ssid);
         this.bssid = bssid == null ? null : bssid.trim().toUpperCase();
     }
 
+    /**
+     * @return value trimmed, or null when it is null or blank
+     */
     @Nullable
     private static String normalize(@Nullable String value) {
         if (value == null) return null;
@@ -36,6 +45,13 @@ public final class TrustedNetwork {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
+    /**
+     * Tests whether the currently connected Wi-Fi is this trusted network. A bssid, when set, is the only key compared (case-insensitive); otherwise ssid must match exactly.
+     *
+     * @param currentSsid SSID of the connected network, may be null
+     * @param currentBssid BSSID of the connected access point, may be null
+     * @return true if the current network is covered by this entry
+     */
     public boolean matches(@Nullable String currentSsid, @Nullable String currentBssid) {
         if (bssid != null) {
             return bssid.equalsIgnoreCase(currentBssid);
@@ -43,6 +59,12 @@ public final class TrustedNetwork {
         return ssid != null && ssid.equals(currentSsid);
     }
 
+    /**
+     * Serializes this entry, omitting null fields.
+     *
+     * @return JSON object with optional "ssid" and "bssid" keys
+     * @throws JSONException if a value cannot be stored
+     */
     public JSONObject toJson() throws JSONException {
         JSONObject json = new JSONObject();
         // Omit null fields rather than writing JSONObject.NULL, so
@@ -52,10 +74,19 @@ public final class TrustedNetwork {
         return json;
     }
 
+    /**
+     * Rebuilds an entry written by {@link #toJson()}; absent keys become null.
+     *
+     * @param json object with optional "ssid" and "bssid" keys
+     * @return the parsed entry
+     */
     public static TrustedNetwork fromJson(JSONObject json) {
         return new TrustedNetwork(json.optString(KEY_SSID, null), json.optString(KEY_BSSID, null));
     }
 
+    /**
+     * Two entries are equal when both ssid and bssid are equal.
+     */
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -64,6 +95,9 @@ public final class TrustedNetwork {
         return Objects.equals(ssid, other.ssid) && Objects.equals(bssid, other.bssid);
     }
 
+    /**
+     * Hash consistent with {@link #equals(Object)}.
+     */
     @Override
     public int hashCode() {
         return Objects.hash(ssid, bssid);

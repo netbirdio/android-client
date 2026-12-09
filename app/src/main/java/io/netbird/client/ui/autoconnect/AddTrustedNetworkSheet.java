@@ -21,6 +21,9 @@ import io.netbird.client.databinding.SheetAddTrustedNetworkBinding;
 import io.netbird.client.tool.autoconnect.WifiInfoProvider;
 import io.netbird.client.ui.PermissionRequestState;
 
+/**
+ * Bottom sheet for entering a trusted Wi-Fi network by SSID and/or BSSID, optionally filled from the current connection. Delivers the result to the parent fragment manager under {@link #RESULT_KEY}.
+ */
 public class AddTrustedNetworkSheet extends BottomSheetDialogFragment {
     public static final String RESULT_KEY = "trusted_network_added";
     public static final String ARG_SSID = "ssid";
@@ -34,6 +37,11 @@ public class AddTrustedNetworkSheet extends BottomSheetDialogFragment {
     private final ActivityResultLauncher<String[]> requestLocationPermission =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), grantResults -> updateCurrentNetworkButton());
 
+    /**
+     * Inflates the layout.
+     *
+     * @return the root view
+     */
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
@@ -41,6 +49,12 @@ public class AddTrustedNetworkSheet extends BottomSheetDialogFragment {
         return binding.getRoot();
     }
 
+    /**
+     * Wires the use-current-network, location-permission, cancel and save buttons.
+     *
+     * @param view the inflated root view
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -57,18 +71,27 @@ public class AddTrustedNetworkSheet extends BottomSheetDialogFragment {
         binding.btnSave.setOnClickListener(v -> onSave());
     }
 
+    /**
+     * Releases the view binding.
+     */
     @Override
     public void onDestroyView() {
         super.onDestroyView();
         binding = null;
     }
 
+    /**
+     * Shows "use current network" when location permission is granted, otherwise the grant-permission button.
+     */
     private void updateCurrentNetworkButton() {
         boolean hasPermission = WifiInfoProvider.hasPermission(requireContext());
         binding.btnUseCurrentNetwork.setVisibility(hasPermission ? View.VISIBLE : View.GONE);
         binding.btnGrantLocationPermission.setVisibility(hasPermission ? View.GONE : View.VISIBLE);
     }
 
+    /**
+     * Fills the SSID/BSSID fields from the connected Wi-Fi, or shows a toast when none can be read.
+     */
     private void useCurrentNetwork() {
         WifiInfoProvider.WifiSnapshot snapshot = new WifiInfoProvider(requireContext()).currentWifi();
         if (snapshot == null) {
@@ -83,6 +106,9 @@ public class AddTrustedNetworkSheet extends BottomSheetDialogFragment {
         }
     }
 
+    /**
+     * Validates input (at least one field; BSSID in aa:bb:cc:dd:ee:ff form), then posts the result and dismisses. Invalid input sets a field error and keeps the sheet open.
+     */
     private void onSave() {
         String ssid = binding.editSsid.getText().toString().trim();
         String bssid = binding.editBssid.getText().toString().trim();

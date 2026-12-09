@@ -24,6 +24,9 @@ import io.netbird.client.tool.autoconnect.TrustedNetwork;
 import io.netbird.client.tool.autoconnect.WifiInfoProvider;
 import io.netbird.client.ui.PermissionRequestState;
 
+/**
+ * Manages the trusted (exempt) Wi-Fi network list and the location permissions needed to identify the current network.
+ */
 public class AutoConnectWiFiFragment extends Fragment {
 
     private FragmentAutoConnectWifiBinding binding;
@@ -42,6 +45,11 @@ public class AutoConnectWiFiFragment extends Fragment {
                 AutoConnectArmer.sync(requireContext());
             });
 
+    /**
+     * Inflates the layout.
+     *
+     * @return the root view
+     */
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
@@ -49,6 +57,12 @@ public class AutoConnectWiFiFragment extends Fragment {
         return binding.getRoot();
     }
 
+    /**
+     * Sets up the list and add button, and saves networks returned by {@link AddTrustedNetworkSheet}.
+     *
+     * @param view the inflated root view
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -73,6 +87,9 @@ public class AutoConnectWiFiFragment extends Fragment {
                 });
     }
 
+    /**
+     * Reloads the list and the location banner, since permissions may have changed in Settings.
+     */
     @Override
     public void onResume() {
         super.onResume();
@@ -82,6 +99,9 @@ public class AutoConnectWiFiFragment extends Fragment {
         }
     }
 
+    /**
+     * Releases the view binding.
+     */
     @Override
     public void onDestroyView() {
         super.onDestroyView();
@@ -116,6 +136,11 @@ public class AutoConnectWiFiFragment extends Fragment {
         }
     }
 
+    /**
+     * @param textRes warning text resource
+     * @param buttonRes grant button label resource
+     * @param onGrantClicked action run when the button is tapped
+     */
     private void showLocationBanner(int textRes, int buttonRes, Runnable onGrantClicked) {
         binding.locationPermissionBanner.setVisibility(View.VISIBLE);
         binding.locationPermissionBannerText.setText(textRes);
@@ -123,12 +148,20 @@ public class AutoConnectWiFiFragment extends Fragment {
         binding.btnBannerGrantLocation.setOnClickListener(v -> onGrantClicked.run());
     }
 
+    /**
+     * Deletes the network, refreshes the list and re-syncs monitoring.
+     *
+     * @param network the entry to remove
+     */
     private void onRemoveNetwork(TrustedNetwork network) {
         preferences.removeTrustedNetwork(network);
         refreshList();
         AutoConnectArmer.sync(requireContext());
     }
 
+    /**
+     * Reloads the stored networks into the adapter and toggles the empty-state view.
+     */
     private void refreshList() {
         List<TrustedNetwork> networks = preferences.getTrustedNetworks();
         adapter.submitList(networks);
