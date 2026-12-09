@@ -722,7 +722,11 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
          */
         @Override
         public void onStopped() {
-            autoConnectController.clearOwnership();
+            // addServiceStateListener fires onStopped during onCreate, before
+            // the controller exists.
+            if (autoConnectController != null) {
+                autoConnectController.clearOwnership();
+            }
             // Set before tearing the notification down: stopForeground can
             // leave the notification on screen briefly (and does leave it when
             // the service keeps running for a rebind), so it must not linger
