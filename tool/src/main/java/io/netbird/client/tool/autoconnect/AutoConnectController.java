@@ -79,6 +79,8 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     // Set while this controller itself asks the host to connect or disconnect,
     // so those calls are not mistaken for the user's own.
     private volatile boolean selfAction = false;
+    // Why auto-connect itself is stopping the engine, for the ownership log line.
+    private volatile String selfReason = "auto-connect action";
     // After the user disconnects by hand, auto-connect stays off until the
     // network changes (see networkIdentity) or the user acts again.
     private volatile boolean paused = false;
@@ -197,7 +199,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      */
     public void onSettingsChanged() {
         Log.d(LOGTAG, "settings changed, re-evaluating immediately");
-        paused = false;
+        clearPause("trigger settings changed");
         scheduler.cancel(reevaluateRunnable);
         if (autoStarted && host.isEngineRunning()
                 && (!preferences.isAnyTriggerArmed() || (hasInternet && !triggerMatches(currentActiveType())))) {
@@ -234,7 +236,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     public void onUserStart() {
         endSession();
         if (!selfAction) {
-            paused = false;
+            clearPause("manual connect");
         }
     }
 
@@ -251,7 +253,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     }
 
     private void endSession() {
-        releaseOwnership("session ended (user start/stop)");
+        releaseOwnership(selfAction ? selfReason : "session ended by user start/stop");
         generation.incrementAndGet();
         scheduler.cancel(reevaluateRunnable);
         scheduler.cancel(watchRunnable);
@@ -281,9 +283,20 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     /** Ends the pause if the network is no longer the one the user disconnected on. */
     private void clearPauseIfNetworkChanged() {
         if (paused && !networkIdentity().equals(pausedIdentity)) {
-            Log.i(LOGTAG, "network changed since the manual disconnect, resuming auto-connect");
-            paused = false;
+            clearPause("network changed since the manual disconnect");
         }
+    }
+
+    /**
+     * Ends the manual-disconnect pause, logging why if one was active.
+     *
+     * @param reason why, for the log
+     */
+    private void clearPause(String reason) {
+        if (paused) {
+            Log.i(LOGTAG, "manual-disconnect pause cleared: " + reason);
+        }
+        paused = false;
     }
 
     /**
@@ -407,7 +420,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
                     + preferences.isDisconnectOnNoNetworkEnabled() + " running=" + running
                     + " -> disconnect=" + shouldDisconnect);
             if (shouldDisconnect && allowDisconnect) {
-                disconnectIfOwned();
+                disconnectIfOwned("no network");
             }
             return;
         }
@@ -422,7 +435,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
                 connectIfPossible();
             }
         } else if (!matches && running && allowDisconnect) {
-            disconnectIfOwned();
+            disconnectIfOwned("network no longer matches a trigger");
         }
     }
 
@@ -501,20 +514,23 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      * Disconnects only a connection this controller started, and only once it
      * is fully connected, so a manual connection or one still connecting or
      * logging in is never cancelled.
+     *
+     * @param why what made the network unsuitable, for the log
      */
-    private void disconnectIfOwned() {
+    private void disconnectIfOwned(String why) {
         if (!autoStarted || !host.isEngineConnected()) {
             Log.d(LOGTAG, "not disconnecting: autoStarted=" + autoStarted);
             return;
         }
         Log.i(LOGTAG, "network no longer satisfies auto-connect, requesting disconnect");
+        selfReason = "auto-connect disconnect (" + why + ")";
         selfAction = true;
         try {
             host.requestDisconnect();
         } finally {
             selfAction = false;
         }
-        releaseOwnership("disconnect requested by auto-connect");
+        releaseOwnership(selfReason); // no-op if the stop already released it
     }
 
     /**
