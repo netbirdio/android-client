@@ -281,57 +281,6 @@ public class AutoConnectControllerUnitTest {
         assertEquals(0, host.disconnects);
     }
 
-    @Test
-    public void disablingLastTriggerWhileConnectingDefersTheDisconnect() {
-        startAutoSession();
-        host.connected = false; // connecting or in the login flow
-        preferences.setMobileTriggerEnabled(false);
-
-        controller.onAutoConnectDisabled();
-        assertEquals(0, host.disconnects);
-
-        host.connected = true;
-        controller.onEngineConnected();
-        scheduler.runPending();
-
-        assertEquals(1, host.disconnects);
-    }
-
-    @Test
-    public void disablingLastTriggerWhileConnectedDisconnectsAtOnce() {
-        startAutoSession();
-        preferences.setMobileTriggerEnabled(false);
-
-        controller.onAutoConnectDisabled();
-
-        assertEquals(1, host.disconnects);
-    }
-
-    @Test
-    public void disablingLastTriggerLeavesAManualConnectionAlone() {
-        host.running = true;
-        host.connected = true;
-
-        controller.onAutoConnectDisabled();
-
-        assertEquals(0, host.disconnects);
-    }
-
-    @Test
-    public void reenablingATriggerCancelsTheDeferredDisconnect() {
-        startAutoSession();
-        host.connected = false;
-        controller.onAutoConnectDisabled();
-
-        preferences.setMobileTriggerEnabled(true);
-        controller.onSettingsChanged();
-        host.connected = true;
-        controller.onEngineConnected();
-        scheduler.runPending();
-
-        assertEquals(0, host.disconnects);
-    }
-
     private void sameNetworkEvents() {
         controller.onDefaultNetworkTypeChanged(Constants.NetworkType.MOBILE, 1);
         controller.onTransportValidated(Constants.NetworkType.MOBILE, false);
@@ -497,39 +446,6 @@ public class AutoConnectControllerUnitTest {
     }
 
     @Test
-    public void lastTriggerDisabledWhileConnectingStillDisconnectsOnceConnected() {
-        startAutoSession();
-        host.connected = false; // engine connecting
-        preferences.setMobileTriggerEnabled(false);
-
-        // What the service does for the toggle, in both possible arrival orders.
-        controller.onSettingsChanged();
-        controller.onAutoConnectDisabled();
-        controller.onSettingsChanged(); // a late START_MONITORING intent
-        assertEquals(0, host.disconnects);
-
-        host.connected = true;
-        controller.onEngineConnected();
-        scheduler.runPending();
-
-        assertEquals(1, host.disconnects);
-    }
-
-    @Test
-    public void ownedSessionWithNothingArmedEndsEvenIfTheDeferralWasLost() {
-        startAutoSession();
-        host.connected = false;
-        preferences.setMobileTriggerEnabled(false);
-        controller.onSettingsChanged(); // never saw onAutoConnectDisabled
-
-        host.connected = true;
-        controller.onEngineConnected();
-        scheduler.runPending();
-
-        assertEquals(1, host.disconnects);
-    }
-
-    @Test
     public void checkBeforeStatusConnectedWaitsThenDisconnectsWhenItFlips() {
         startAutoSession();
         host.connected = false; // connecting
@@ -561,6 +477,89 @@ public class AutoConnectControllerUnitTest {
         }
 
         assertFalse(scheduler.hasPending());
+        assertEquals(0, host.disconnects);
+    }
+
+    @Test
+    public void joiningANonMatchingNetworkWhileConnectingDisconnectsOnceConnected() {
+        // Stands in for joining a trusted Wi-Fi: the network stops matching any armed trigger.
+        startAutoSession();
+        host.connected = false;
+        controller.onNetworkLost(Constants.NetworkType.MOBILE);
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.reevaluateNow();
+        assertEquals(0, host.disconnects);
+
+        host.connected = true;
+        controller.onEngineConnected();
+        scheduler.runPending();
+
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void lastTriggerDisabledWhileConnectingNeverDisconnectsAndReleasesOwnership() {
+        startAutoSession();
+        host.connected = false;
+        preferences.setMobileTriggerEnabled(false);
+
+        controller.onSettingsChanged();
+        assertFalse(controller.ownsConnection());
+
+        host.connected = true;
+        controller.onEngineConnected();
+        scheduler.runPending();
+        assertEquals(0, host.disconnects);
+    }
+
+    @Test
+    public void triggerChangeWhileConnectedNeverDisconnectsAndReleasesOwnership() {
+        startAutoSession();
+        preferences.setMobileTriggerEnabled(false);
+        preferences.setWifiTriggerEnabled(true); // another trigger stays armed, but not for this network
+
+        controller.onSettingsChanged();
+
+        assertEquals(0, host.disconnects);
+        assertFalse(controller.ownsConnection());
+    }
+
+    @Test
+    public void settingsChangeThatStillMatchesKeepsOwnership() {
+        startAutoSession();
+        preferences.setWifiTriggerEnabled(true); // mobile stays armed
+
+        controller.onSettingsChanged();
+
+        assertEquals(0, host.disconnects);
+        assertTrue(controller.ownsConnection());
+    }
+
+    @Test
+    public void afterReleaseMovingToANonMatchingNetworkDoesNotDisconnect() {
+        startAutoSession();
+        preferences.setMobileTriggerEnabled(false);
+        preferences.setWifiTriggerEnabled(true);
+        controller.onSettingsChanged(); // released
+
+        controller.onNetworkLost(Constants.NetworkType.MOBILE);
+        controller.onNetworkAvailable(Constants.NetworkType.ETHERNET); // no trigger for it
+        controller.reevaluateNow();
+        controller.onNetworkLost(Constants.NetworkType.ETHERNET);
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.reevaluateNow();
+
+        assertEquals(0, host.disconnects);
+    }
+
+    @Test
+    public void settingsChangeWithNoInternetAndDisconnectOnNoNetworkDoesNotDisconnect() {
+        startAutoSession();
+        preferences.setDisconnectOnNoNetworkEnabled(true);
+        controller.onInternetAvailabilityChanged(false);
+
+        controller.onSettingsChanged();
+
         assertEquals(0, host.disconnects);
     }
 }

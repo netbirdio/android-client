@@ -270,10 +270,9 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         if (ACTION_STOP_MONITORING.equals(intent.getAction())) {
             monitoringActive = false;
             if (engineRunner.isRunning()) {
-                // Every trigger just got disabled — drop the connection
-                // auto-connect started (once connected, never mid-connect or
-                // mid-login), but leave one the user started alone.
-                autoConnectController.onAutoConnectDisabled();
+                // Every trigger just got disabled by the user: keep the
+                // connection, but hand it over so no later event drops it.
+                autoConnectController.onSettingsChanged();
             } else {
                 fgNotification.stopForeground();
                 stopSelf();

@@ -76,9 +76,6 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     private volatile int watchGeneration;
     private volatile int watchAttempts;
     private final Runnable watchRunnable = this::checkAfterConnect;
-    // Set when auto-connect was switched off while its session was still
-    // connecting; the disconnect then happens as soon as it is connected.
-    private volatile boolean disconnectPending = false;
     // Set while this controller itself asks the host to connect or disconnect,
     // so those calls are not mistaken for the user's own.
     private volatile boolean selfAction = false;
@@ -186,47 +183,27 @@ public class AutoConnectController implements NetworkAvailabilityListener {
             return;
         }
         Log.d(LOGTAG, "post-connect evaluation: engine connected, owned=" + autoStarted);
-        // Also state-based: an owned session with nothing left armed must end,
-        // even if the deferral flag was lost to a settings-change intent.
-        if (disconnectPending || !preferences.isAnyTriggerArmed()) {
-            disconnectIfOwned();
-            return;
-        }
-        evaluate(false);
-    }
-
-    /**
-     * Called when the last trigger was switched off. Disconnects a session auto-connect started,
-     * immediately if it is connected, otherwise once it is (never mid-connect or mid-login).
-     */
-    public void onAutoConnectDisabled() {
-        if (disposed || !autoStarted || !host.isEngineRunning()) {
-            return;
-        }
-        if (host.isEngineConnected()) {
-            disconnectIfOwned();
-        } else {
-            Log.d(LOGTAG, "auto-connect disabled while connecting, deferring disconnect");
-            disconnectPending = true;
-        }
+        evaluate(false, true);
     }
 
     /**
      * Called whenever a trigger toggle or the trusted-network list changes,
      * so the connection reacts right away instead of waiting for the next
      * network event — e.g. enabling "Connect on mobile data" while already
-     * on mobile data connects immediately.
+     * on mobile data connects immediately. A change made by the user never
+     * disconnects: if the running auto-started session no longer matches any
+     * armed trigger, it is handed to the user (ownership released), so later
+     * network events leave it alone.
      */
     public void onSettingsChanged() {
         Log.d(LOGTAG, "settings changed, re-evaluating immediately");
-        // A deferred disconnect survives a change that left nothing armed (the
-        // very change that deferred it); only re-arming a trigger cancels it.
-        if (preferences.isAnyTriggerArmed()) {
-            disconnectPending = false;
-        }
         paused = false;
         scheduler.cancel(reevaluateRunnable);
-        reevaluateNow();
+        if (autoStarted && host.isEngineRunning()
+                && (!preferences.isAnyTriggerArmed() || (hasInternet && !triggerMatches(currentActiveType())))) {
+            releaseOwnership("trigger settings changed, session handed to the user");
+        }
+        evaluate(true, false);
     }
 
     /**
@@ -275,7 +252,6 @@ public class AutoConnectController implements NetworkAvailabilityListener {
 
     private void endSession() {
         releaseOwnership("session ended (user start/stop)");
-        disconnectPending = false;
         generation.incrementAndGet();
         scheduler.cancel(reevaluateRunnable);
         scheduler.cancel(watchRunnable);
@@ -316,7 +292,6 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      */
     public void onEngineStopped() {
         releaseOwnership("engine stopped");
-        disconnectPending = false;
         generation.incrementAndGet();
         scheduler.cancel(watchRunnable);
     }
@@ -409,13 +384,14 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      * Compares the current network against the enabled triggers and connects or disconnects the engine accordingly; with no internet it only disconnects if "disconnect on no network" is enabled.
      */
     void reevaluateNow() {
-        evaluate(true);
+        evaluate(true, true);
     }
 
     /**
      * @param allowConnect false to only ever disconnect, never start a connection
+     * @param allowDisconnect false to only ever connect, never disconnect (user-made settings changes)
      */
-    private void evaluate(boolean allowConnect) {
+    private void evaluate(boolean allowConnect, boolean allowDisconnect) {
         if (disposed || !preferences.isAnyTriggerArmed()) {
             return;
         }
@@ -430,7 +406,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
             Log.d(LOGTAG, "reevaluate: no internet; disconnectOnNoNetworkEnabled="
                     + preferences.isDisconnectOnNoNetworkEnabled() + " running=" + running
                     + " -> disconnect=" + shouldDisconnect);
-            if (shouldDisconnect) {
+            if (shouldDisconnect && allowDisconnect) {
                 disconnectIfOwned();
             }
             return;
@@ -445,7 +421,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
             if (allowConnect && !paused) {
                 connectIfPossible();
             }
-        } else if (!matches && running) {
+        } else if (!matches && running && allowDisconnect) {
             disconnectIfOwned();
         }
     }
@@ -539,7 +515,6 @@ public class AutoConnectController implements NetworkAvailabilityListener {
             selfAction = false;
         }
         releaseOwnership("disconnect requested by auto-connect");
-        disconnectPending = false;
     }
 
     /**
