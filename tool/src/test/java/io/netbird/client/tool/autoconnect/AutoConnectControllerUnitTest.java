@@ -587,13 +587,29 @@ public class AutoConnectControllerUnitTest {
         startAutoSession();
         preferences.setMobileTriggerEnabled(false);
         preferences.setWifiTriggerEnabled(true); // armed, but not for this network
+        host.connected = false; // still connecting: the guard keeps the session
 
         controller.onMonitoringResync();
         assertTrue(controller.ownsConnection());
+        assertEquals(0, host.disconnects);
 
+        host.connected = true;
         controller.onSettingsChanged();
         assertFalse(controller.ownsConnection());
         assertEquals(0, host.disconnects);
+    }
+
+    @Test
+    public void resyncOnAConnectedNonMatchingOwnedSessionDisconnectsAndTheAutoDisconnectReleasesOwnership() {
+        startAutoSession();
+        preferences.setMobileTriggerEnabled(false);
+        preferences.setWifiTriggerEnabled(true); // armed, but not for this network
+        assertTrue(host.connected);
+
+        controller.onMonitoringResync();
+
+        assertEquals(1, host.disconnects);
+        assertFalse(controller.ownsConnection());
     }
 
     @Test
