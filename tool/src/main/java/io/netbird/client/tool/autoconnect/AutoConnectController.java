@@ -237,15 +237,22 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     }
 
     /**
-     * @return the current network's identity: its transport, plus SSID and BSSID for Wi-Fi (an
-     *         unreadable Wi-Fi identity counts as one fixed network), so only a real change of
-     *         network differs, not validation or capability updates on the same one
+     * @return the current network's identity: its transport, plus the SSID for Wi-Fi (the BSSID
+     *         only when the SSID is unknown, and an unreadable Wi-Fi identity counts as one fixed
+     *         network), so only a real change of network differs, not validation or capability
+     *         updates, or roaming between access points of the same SSID
      */
     private String networkIdentity() {
         int type = currentActiveType();
         if (type == Constants.NetworkType.WIFI) {
             WifiInfoProvider.WifiSnapshot snapshot = wifiInfoProvider == null ? null : wifiInfoProvider.currentWifi();
-            return snapshot == null ? "WIFI:unknown" : "WIFI:" + snapshot.ssid + "|" + snapshot.bssid;
+            if (snapshot == null) {
+                return "WIFI:unknown";
+            }
+            if (snapshot.ssid != null) {
+                return "WIFI:ssid:" + snapshot.ssid;
+            }
+            return snapshot.bssid != null ? "WIFI:bssid:" + snapshot.bssid : "WIFI:unknown";
         }
         return "type:" + type;
     }

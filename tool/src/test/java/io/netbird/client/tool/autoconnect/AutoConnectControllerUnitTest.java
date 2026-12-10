@@ -376,7 +376,7 @@ public class AutoConnectControllerUnitTest {
     }
 
     @Test
-    public void changingWifiNetworkEndsThePauseButFlapsOnTheSameOneDoNot() {
+    public void wifiSsidChangeEndsThePauseButFlapsAndApRoamingDoNot() {
         FakeWifi wifi = new FakeWifi();
         wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
         controller = new AutoConnectController(preferences, wifi, host, scheduler);
@@ -392,7 +392,33 @@ public class AutoConnectControllerUnitTest {
         controller.reevaluateNow();
         assertEquals(1, host.connects);
 
+        // Roaming to another access point of the same SSID keeps the pause.
         wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:02");
+        controller.reevaluateNow();
+        assertEquals(1, host.connects);
+
+        // A different SSID is a different network.
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Office", "AA:BB:CC:DD:EE:03");
+        controller.reevaluateNow();
+        assertEquals(2, host.connects);
+    }
+
+    @Test
+    public void bssidIsUsedOnlyWhenSsidIsUnknown() {
+        FakeWifi wifi = new FakeWifi();
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot(null, "AA:BB:CC:DD:EE:01");
+        controller = new AutoConnectController(preferences, wifi, host, scheduler);
+        host.controller = controller;
+        preferences.setWifiTriggerEnabled(true);
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.reevaluateNow();
+        assertEquals(1, host.connects);
+
+        manualDisconnect();
+        controller.reevaluateNow();
+        assertEquals(1, host.connects);
+
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot(null, "AA:BB:CC:DD:EE:02");
         controller.reevaluateNow();
         assertEquals(2, host.connects);
     }
