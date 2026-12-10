@@ -488,4 +488,44 @@ public class AutoConnectControllerUnitTest {
             return snapshot;
         }
     }
+
+    @Test
+    public void autoStartedSessionKeepsOwnershipThroughItsOwnConnect() {
+        startAutoSession(); // requestConnect goes through onUserStart, as VPNService.runEngine does
+
+        assertTrue(controller.ownsConnection());
+    }
+
+    @Test
+    public void lastTriggerDisabledWhileConnectingStillDisconnectsOnceConnected() {
+        startAutoSession();
+        host.connected = false; // engine connecting
+        preferences.setMobileTriggerEnabled(false);
+
+        // What the service does for the toggle, in both possible arrival orders.
+        controller.onSettingsChanged();
+        controller.onAutoConnectDisabled();
+        controller.onSettingsChanged(); // a late START_MONITORING intent
+        assertEquals(0, host.disconnects);
+
+        host.connected = true;
+        controller.onEngineConnected();
+        scheduler.runPending();
+
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void ownedSessionWithNothingArmedEndsEvenIfTheDeferralWasLost() {
+        startAutoSession();
+        host.connected = false;
+        preferences.setMobileTriggerEnabled(false);
+        controller.onSettingsChanged(); // never saw onAutoConnectDisabled
+
+        host.connected = true;
+        controller.onEngineConnected();
+        scheduler.runPending();
+
+        assertEquals(1, host.disconnects);
+    }
 }

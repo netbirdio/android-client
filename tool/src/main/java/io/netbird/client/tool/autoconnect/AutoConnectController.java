@@ -159,7 +159,9 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         if (disposed || !autoStarted || retryGeneration != generation.get()) {
             return;
         }
-        if (disconnectPending) {
+        // Also state-based: an owned session with nothing left armed must end,
+        // even if the deferral flag was lost to a settings-change intent.
+        if (disconnectPending || !preferences.isAnyTriggerArmed()) {
             disconnectIfOwned();
             return;
         }
@@ -190,7 +192,11 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      */
     public void onSettingsChanged() {
         Log.d(LOGTAG, "settings changed, re-evaluating immediately");
-        disconnectPending = false;
+        // A deferred disconnect survives a change that left nothing armed (the
+        // very change that deferred it); only re-arming a trigger cancels it.
+        if (preferences.isAnyTriggerArmed()) {
+            disconnectPending = false;
+        }
         paused = false;
         scheduler.cancel(reevaluateRunnable);
         reevaluateNow();
