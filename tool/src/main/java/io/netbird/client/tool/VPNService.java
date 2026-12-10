@@ -463,7 +463,7 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
          * @param isAndroidTV whether the device is an Android TV
          */
         public void runEngine(URLOpener urlOpener, boolean isAndroidTV) {
-            autoConnectController.clearOwnership();
+            autoConnectController.onUserStart();
             fgNotification.setState(ForegroundNotification.State.CONNECTING);
             fgNotification.startForeground();
             sessionNotification.cancelExpired();
@@ -478,7 +478,7 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         }
 
         public void stopEngine() {
-            autoConnectController.clearOwnership();
+            autoConnectController.onUserStop();
             engineRunner.stop();
         }
 

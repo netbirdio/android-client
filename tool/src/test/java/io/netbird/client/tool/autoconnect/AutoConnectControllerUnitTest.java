@@ -54,12 +54,24 @@ public class AutoConnectControllerUnitTest {
         boolean connected;
         int connects;
         int disconnects;
+        // Stands in for VPNService's binder, which tells the controller about every start and stop.
+        AutoConnectController controller;
 
         @Override public boolean isEngineRunning() { return running; }
         @Override public boolean isEngineConnected() { return connected; }
         @Override public boolean hasVpnConsent() { return true; }
-        @Override public void requestConnect() { connects++; running = true; connected = true; }
-        @Override public void requestDisconnect() { disconnects++; running = false; connected = false; }
+        @Override public void requestConnect() {
+            connects++;
+            if (controller != null) controller.onUserStart();
+            running = true;
+            connected = true;
+        }
+        @Override public void requestDisconnect() {
+            disconnects++;
+            if (controller != null) controller.onUserStop();
+            running = false;
+            connected = false;
+        }
         @Override public void notifyConsentRequired() { }
     }
 
@@ -92,6 +104,7 @@ public class AutoConnectControllerUnitTest {
         // The Wi-Fi info provider is only consulted for Wi-Fi with trusted networks.
         scheduler = new FakeScheduler();
         controller = new AutoConnectController(preferences, null, host, scheduler);
+        host.controller = controller;
     }
 
     @Test
@@ -156,7 +169,7 @@ public class AutoConnectControllerUnitTest {
         controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
         controller.reevaluateNow();
 
-        controller.clearOwnership(); // user connected or stopped manually
+        controller.onUserStart(); // user connected manually
         controller.onNetworkLost(Constants.NetworkType.MOBILE);
         controller.onNetworkAvailable(Constants.NetworkType.WIFI);
         controller.reevaluateNow();
@@ -242,9 +255,9 @@ public class AutoConnectControllerUnitTest {
         Runnable retry = scheduler.last();
 
         // The user stops the VPN before the retry fires.
+        controller.onUserStop();
         host.running = false;
         host.connected = false;
-        controller.clearOwnership();
         assertFalse(scheduler.hasPending());
 
         // Even if the retry still ran, it is stale and must not act.
@@ -317,5 +330,136 @@ public class AutoConnectControllerUnitTest {
         scheduler.runPending();
 
         assertEquals(0, host.disconnects);
+    }
+
+    private void sameNetworkEvents() {
+        controller.onDefaultNetworkTypeChanged(Constants.NetworkType.MOBILE, 1);
+        controller.onTransportValidated(Constants.NetworkType.MOBILE, false);
+        controller.onTransportValidated(Constants.NetworkType.MOBILE, true);
+        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
+        controller.onInternetAvailabilityChanged(true);
+        scheduler.runPending();
+        controller.reevaluateNow();
+    }
+
+    private void manualDisconnect() {
+        controller.onUserStop(); // what VPNService's stopEngine() does before stopping
+        host.running = false;
+        host.connected = false;
+        controller.onEngineStopped();
+    }
+
+    @Test
+    public void manualDisconnectStaysDisconnectedThroughEngineStopAndSameNetworkEvents() {
+        startAutoSession();
+
+        manualDisconnect();
+        sameNetworkEvents();
+        sameNetworkEvents();
+
+        assertEquals(1, host.connects);
+    }
+
+    @Test
+    public void switchingNetworkEndsThePauseAndConnects() {
+        startAutoSession();
+        manualDisconnect();
+        sameNetworkEvents();
+        assertEquals(1, host.connects);
+
+        preferences.setEthernetTriggerEnabled(true);
+        controller.onNetworkAvailable(Constants.NetworkType.ETHERNET);
+        controller.onTransportValidated(Constants.NetworkType.ETHERNET, true);
+        controller.reevaluateNow();
+
+        assertEquals(2, host.connects);
+    }
+
+    @Test
+    public void changingWifiNetworkEndsThePauseButFlapsOnTheSameOneDoNot() {
+        FakeWifi wifi = new FakeWifi();
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
+        controller = new AutoConnectController(preferences, wifi, host, scheduler);
+        host.controller = controller;
+        preferences.setWifiTriggerEnabled(true);
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.reevaluateNow();
+        assertEquals(1, host.connects);
+
+        manualDisconnect();
+        controller.onTransportValidated(Constants.NetworkType.WIFI, false);
+        controller.onTransportValidated(Constants.NetworkType.WIFI, true);
+        controller.reevaluateNow();
+        assertEquals(1, host.connects);
+
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:02");
+        controller.reevaluateNow();
+        assertEquals(2, host.connects);
+    }
+
+    @Test
+    public void manualConnectEndsThePause() {
+        startAutoSession();
+        manualDisconnect();
+
+        controller.onUserStart();
+        host.running = true;
+        host.connected = true;
+        // The engine later stops on its own (not by the user).
+        host.running = false;
+        host.connected = false;
+        controller.onEngineStopped();
+        controller.reevaluateNow();
+
+        assertEquals(2, host.connects);
+    }
+
+    @Test
+    public void changingATriggerSettingEndsThePause() {
+        startAutoSession();
+        manualDisconnect();
+        sameNetworkEvents();
+        assertEquals(1, host.connects);
+
+        controller.onSettingsChanged();
+
+        assertEquals(2, host.connects);
+    }
+
+    @Test
+    public void autoConnectInitiatedDisconnectDoesNotPause() {
+        startAutoSession();
+
+        // Moving to a network with no trigger: auto-connect disconnects.
+        controller.onNetworkLost(Constants.NetworkType.MOBILE);
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.reevaluateNow();
+        assertEquals(1, host.disconnects);
+
+        // Back on the armed network it connects again, because that disconnect was not the user's.
+        controller.onNetworkLost(Constants.NetworkType.WIFI);
+        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
+        controller.reevaluateNow();
+        assertEquals(2, host.connects);
+    }
+
+    @Test
+    public void stoppingWhileNotRunningDoesNotPause() {
+        preferences.setMobileTriggerEnabled(true);
+        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
+
+        controller.onUserStop(); // nothing was running
+
+        controller.reevaluateNow();
+        assertEquals(1, host.connects);
+    }
+
+    private static class FakeWifi extends WifiInfoProvider {
+        WifiSnapshot snapshot;
+
+        @Override
+        public WifiSnapshot currentWifi() {
+            return snapshot;
+        }
     }
 }

@@ -73,6 +73,13 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     // Set when auto-connect was switched off while its session was still
     // connecting; the disconnect then happens as soon as it is connected.
     private volatile boolean disconnectPending = false;
+    // Set while this controller itself asks the host to connect or disconnect,
+    // so those calls are not mistaken for the user's own.
+    private volatile boolean selfAction = false;
+    // After the user disconnects by hand, auto-connect stays off until the
+    // network changes (see networkIdentity) or the user acts again.
+    private volatile boolean paused = false;
+    private volatile String pausedIdentity = null;
 
     /**
      * @param preferences trigger settings and trusted-network list
@@ -184,6 +191,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     public void onSettingsChanged() {
         Log.d(LOGTAG, "settings changed, re-evaluating immediately");
         disconnectPending = false;
+        paused = false;
         scheduler.cancel(reevaluateRunnable);
         reevaluateNow();
     }
@@ -194,15 +202,60 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      * @param networkType one of {@link Constants.NetworkType}
      */
     /**
-     * Called on any manual connect or disconnect: forgets ownership and starts a new session
-     * generation, and cancels queued evaluations so none can act on the old session.
+     * Called when the engine is about to be stopped. Forgets ownership, starts a new session
+     * generation and cancels queued evaluations so none can act on the old session. When the
+     * user is the one stopping a running engine (not this controller), auto-connect also
+     * pauses on the current network, so it does not undo the disconnect.
      */
-    public void clearOwnership() {
+    public void onUserStop() {
+        boolean wasRunning = host.isEngineRunning();
+        endSession();
+        if (!selfAction && wasRunning) {
+            pausedIdentity = networkIdentity();
+            paused = true;
+            Log.i(LOGTAG, "manual disconnect, pausing auto-connect on " + pausedIdentity);
+        }
+    }
+
+    /**
+     * Called when the engine is about to be started. Forgets ownership like {@link #onUserStop()},
+     * and when the user is the one connecting (not this controller) ends any pause.
+     */
+    public void onUserStart() {
+        endSession();
+        if (!selfAction) {
+            paused = false;
+        }
+    }
+
+    private void endSession() {
         autoStarted = false;
         disconnectPending = false;
         generation.incrementAndGet();
         scheduler.cancel(reevaluateRunnable);
         scheduler.cancel(retryRunnable);
+    }
+
+    /**
+     * @return the current network's identity: its transport, plus SSID and BSSID for Wi-Fi (an
+     *         unreadable Wi-Fi identity counts as one fixed network), so only a real change of
+     *         network differs, not validation or capability updates on the same one
+     */
+    private String networkIdentity() {
+        int type = currentActiveType();
+        if (type == Constants.NetworkType.WIFI) {
+            WifiInfoProvider.WifiSnapshot snapshot = wifiInfoProvider == null ? null : wifiInfoProvider.currentWifi();
+            return snapshot == null ? "WIFI:unknown" : "WIFI:" + snapshot.ssid + "|" + snapshot.bssid;
+        }
+        return "type:" + type;
+    }
+
+    /** Ends the pause if the network is no longer the one the user disconnected on. */
+    private void clearPauseIfNetworkChanged() {
+        if (paused && !networkIdentity().equals(pausedIdentity)) {
+            Log.i(LOGTAG, "network changed since the manual disconnect, resuming auto-connect");
+            paused = false;
+        }
     }
 
     /**
@@ -318,6 +371,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         if (!running) {
             autoStarted = false;
         }
+        clearPauseIfNetworkChanged();
 
         if (!hasInternet) {
             boolean shouldDisconnect = preferences.isDisconnectOnNoNetworkEnabled() && running;
@@ -336,7 +390,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
                 + " running=" + running + " available=" + availableTypes.keySet()
                 + " validated=" + validatedTypes.keySet());
         if (matches && !running) {
-            if (allowConnect) {
+            if (allowConnect && !paused) {
                 connectIfPossible();
             }
         } else if (!matches && running) {
@@ -402,7 +456,12 @@ public class AutoConnectController implements NetworkAvailabilityListener {
             return;
         }
         Log.i(LOGTAG, "trigger matched, requesting connect");
-        host.requestConnect();
+        selfAction = true;
+        try {
+            host.requestConnect();
+        } finally {
+            selfAction = false;
+        }
         // After requestConnect: starting the engine clears ownership, so setting
         // it first would be undone.
         autoStarted = true;
@@ -419,7 +478,12 @@ public class AutoConnectController implements NetworkAvailabilityListener {
             return;
         }
         Log.i(LOGTAG, "network no longer satisfies auto-connect, requesting disconnect");
-        host.requestDisconnect();
+        selfAction = true;
+        try {
+            host.requestDisconnect();
+        } finally {
+            selfAction = false;
+        }
         autoStarted = false;
         disconnectPending = false;
     }

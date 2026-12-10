@@ -22,6 +22,11 @@ public class WifiInfoProvider {
 
     private final Context context;
 
+    /** For tests: a provider with no context, for a subclass that overrides {@link #currentWifi()}. */
+    WifiInfoProvider() {
+        this.context = null;
+    }
+
     /**
      * @param context any context; the application context is retained
      */
