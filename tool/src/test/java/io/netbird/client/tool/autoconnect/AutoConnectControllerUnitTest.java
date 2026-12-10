@@ -528,4 +528,39 @@ public class AutoConnectControllerUnitTest {
 
         assertEquals(1, host.disconnects);
     }
+
+    @Test
+    public void checkBeforeStatusConnectedWaitsThenDisconnectsWhenItFlips() {
+        startAutoSession();
+        host.connected = false; // connecting
+        // The network stops matching while connecting; the evaluation is skipped.
+        controller.onNetworkLost(Constants.NetworkType.MOBILE);
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.reevaluateNow();
+        assertEquals(0, host.disconnects);
+
+        // The connected callback arrives, but the status still reads connecting.
+        controller.onEngineConnected();
+        scheduler.runPending();
+        assertEquals(0, host.disconnects);
+        assertTrue(scheduler.hasPending());
+
+        host.connected = true; // the status flips
+        scheduler.runPending();
+
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void statusWatchGivesUpAfterThirtyChecks() {
+        startAutoSession();
+        host.connected = false;
+
+        for (int i = 0; i < 40 && scheduler.hasPending(); i++) {
+            scheduler.runPending();
+        }
+
+        assertFalse(scheduler.hasPending());
+        assertEquals(0, host.disconnects);
+    }
 }

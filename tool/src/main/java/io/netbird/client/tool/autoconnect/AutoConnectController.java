@@ -49,6 +49,9 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     // Ignores brief all-networks gaps during a normal handover so
     // "disconnect on no network" doesn't fire mid-switch.
     private static final long DISCONNECT_GRACE_MS = 8000;
+    private static final long WATCH_INTERVAL_MS = 1000;
+    // shortcut: gives up after 30 polls (about 30 s); a connect slower than that is left to the next network event.
+    private static final int WATCH_MAX_ATTEMPTS = 30;
 
     private final AutoConnectPreferences preferences;
     private final WifiInfoProvider wifiInfoProvider;
@@ -68,8 +71,11 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     // Bumped whenever the session changes hands or ends (manual connect/stop,
     // engine stop), so work queued for an earlier session can tell it is stale.
     private final AtomicInteger generation = new AtomicInteger();
-    private volatile int retryGeneration;
-    private final Runnable retryRunnable = this::retryAfterConnect;
+    // After auto-connect starts a session it polls, until the engine's status
+    // reads connected, so the check never runs before that status flips.
+    private volatile int watchGeneration;
+    private volatile int watchAttempts;
+    private final Runnable watchRunnable = this::checkAfterConnect;
     // Set when auto-connect was switched off while its session was still
     // connecting; the disconnect then happens as soon as it is connected.
     private volatile boolean disconnectPending = false;
@@ -133,7 +139,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     public void dispose() {
         disposed = true;
         scheduler.cancel(reevaluateRunnable);
-        scheduler.cancel(retryRunnable);
+        scheduler.cancel(watchRunnable);
     }
 
     /**
@@ -142,23 +148,44 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      * the next network or settings event.
      */
     public void onEngineConnected() {
+        Log.d(LOGTAG, "engine connected callback: owned=" + autoStarted);
         if (disposed || !autoStarted) {
             return;
         }
-        retryGeneration = generation.get();
-        scheduler.cancel(retryRunnable);
-        scheduler.postDelayed(retryRunnable, CONNECT_DEBOUNCE_MS);
+        startWatch(0);
     }
 
     /**
-     * Runs after a connection completes: only finishes a disconnect that was deferred while
-     * connecting, for the same auto-started session. It never starts a connection, so a manual
-     * stop in the meantime cannot be undone by it.
+     * Starts (or restarts) polling the engine status for the current session.
+     *
+     * @param delayMs delay before the first check
      */
-    private void retryAfterConnect() {
-        if (disposed || !autoStarted || retryGeneration != generation.get()) {
+    private void startWatch(long delayMs) {
+        watchGeneration = generation.get();
+        watchAttempts = 0;
+        scheduler.cancel(watchRunnable);
+        scheduler.postDelayed(watchRunnable, delayMs);
+    }
+
+    /**
+     * Runs until the engine status reads connected, for the same auto-started session, then
+     * re-evaluates once (disconnecting if the network no longer matches). It never starts a
+     * connection, so a manual stop in the meantime cannot be undone by it.
+     */
+    private void checkAfterConnect() {
+        if (disposed || !autoStarted || watchGeneration != generation.get() || !host.isEngineRunning()) {
+            Log.d(LOGTAG, "post-connect watch ended: session no longer live and owned");
             return;
         }
+        if (!host.isEngineConnected()) {
+            if (++watchAttempts >= WATCH_MAX_ATTEMPTS) {
+                Log.w(LOGTAG, "post-connect watch gave up: engine not connected after " + watchAttempts + " checks");
+                return;
+            }
+            scheduler.postDelayed(watchRunnable, WATCH_INTERVAL_MS);
+            return;
+        }
+        Log.d(LOGTAG, "post-connect evaluation: engine connected, owned=" + autoStarted);
         // Also state-based: an owned session with nothing left armed must end,
         // even if the deferral flag was lost to a settings-change intent.
         if (disconnectPending || !preferences.isAnyTriggerArmed()) {
@@ -234,12 +261,24 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         }
     }
 
-    private void endSession() {
+    /**
+     * Clears ownership of the running session, logging it if it was held.
+     *
+     * @param reason why, for the log
+     */
+    private void releaseOwnership(String reason) {
+        if (autoStarted) {
+            Log.i(LOGTAG, "ownership released: " + reason);
+        }
         autoStarted = false;
+    }
+
+    private void endSession() {
+        releaseOwnership("session ended (user start/stop)");
         disconnectPending = false;
         generation.incrementAndGet();
         scheduler.cancel(reevaluateRunnable);
-        scheduler.cancel(retryRunnable);
+        scheduler.cancel(watchRunnable);
     }
 
     /**
@@ -276,10 +315,10 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      * session generation. A queued evaluation is kept, since it may still need to reconnect.
      */
     public void onEngineStopped() {
-        autoStarted = false;
+        releaseOwnership("engine stopped");
         disconnectPending = false;
         generation.incrementAndGet();
-        scheduler.cancel(retryRunnable);
+        scheduler.cancel(watchRunnable);
     }
 
     /** @return true if the running connection was started by auto-connect rather than the user */
@@ -382,7 +421,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         }
         boolean running = host.isEngineRunning();
         if (!running) {
-            autoStarted = false;
+            releaseOwnership("engine not running");
         }
         clearPauseIfNetworkChanged();
 
@@ -478,6 +517,8 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         // After requestConnect: starting the engine clears ownership, so setting
         // it first would be undone.
         autoStarted = true;
+        Log.i(LOGTAG, "ownership set: session started by auto-connect");
+        startWatch(WATCH_INTERVAL_MS);
     }
 
     /**
@@ -497,7 +538,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         } finally {
             selfAction = false;
         }
-        autoStarted = false;
+        releaseOwnership("disconnect requested by auto-connect");
         disconnectPending = false;
     }
 
