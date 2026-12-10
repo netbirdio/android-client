@@ -24,11 +24,26 @@ public final class AutoConnectArmer {
     }
 
     /**
-     * Starts the monitoring service when any trigger is enabled and stops it otherwise.
+     * Starts the monitoring service when any trigger is enabled and stops it otherwise, for a
+     * preference edit by the user (a trigger toggle or a trusted-network change).
      *
      * @param context any context; used to read preferences and address {@link VPNService}
      */
     public static void sync(Context context) {
+        send(context, true);
+    }
+
+    /**
+     * Same as {@link #sync} but for a re-arm that is not a preference edit (after a connect, a
+     * permission grant): the service re-evaluates without handing a running session to the user.
+     *
+     * @param context any context; used to read preferences and address {@link VPNService}
+     */
+    public static void resync(Context context) {
+        send(context, false);
+    }
+
+    private static void send(Context context, boolean userEdit) {
         AutoConnectPreferences preferences = new AutoConnectPreferences(context);
         boolean armed = preferences.isAnyTriggerArmed();
         Log.d(LOGTAG, "AutoConnectArmer.sync(): wifi=" + preferences.isWifiTriggerEnabled()
@@ -39,6 +54,7 @@ public final class AutoConnectArmer {
         Intent intent = new Intent(context, VPNService.class);
         if (armed) {
             intent.setAction(VPNService.ACTION_START_MONITORING);
+            intent.putExtra(VPNService.EXTRA_USER_EDIT, userEdit);
             ContextCompat.startForegroundService(context, intent);
         } else {
             intent.setAction(VPNService.ACTION_STOP_MONITORING);

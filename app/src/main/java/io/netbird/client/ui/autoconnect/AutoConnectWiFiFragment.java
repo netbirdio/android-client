@@ -40,14 +40,14 @@ public class AutoConnectWiFiFragment extends Fragment {
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), grantResults -> {
                 updateLocationPermissionBanner();
                 lastLocationState = locationState();
-                AutoConnectArmer.sync(requireContext());
+                AutoConnectArmer.resync(requireContext());
             });
 
     private final ActivityResultLauncher<String> requestBackgroundLocationPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
                 updateLocationPermissionBanner();
                 lastLocationState = locationState();
-                AutoConnectArmer.sync(requireContext());
+                AutoConnectArmer.resync(requireContext());
             });
 
     /**
@@ -107,7 +107,7 @@ public class AutoConnectWiFiFragment extends Fragment {
             boolean changed = lastLocationState != null && lastLocationState != state;
             lastLocationState = state;
             if (changed) {
-                AutoConnectArmer.sync(requireContext());
+                AutoConnectArmer.resync(requireContext());
             }
         }
     }

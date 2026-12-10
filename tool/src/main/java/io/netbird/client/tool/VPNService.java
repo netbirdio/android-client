@@ -51,6 +51,9 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
     // AutoConnectArmer whenever a trigger is toggled and by BootReceiver.
     public static final String ACTION_START_MONITORING = "io.netbird.client.intent.action.START_MONITORING";
     public static final String ACTION_STOP_MONITORING = "io.netbird.client.intent.action.STOP_MONITORING";
+    // On ACTION_START_MONITORING: true when the user edited a trigger setting, absent/false for a
+    // plain re-arm (after a connect, boot, a permission grant).
+    public static final String EXTRA_USER_EDIT = "io.netbird.client.intent.extra.USER_EDIT";
     // Announces that a changed MDM policy has been applied, so a bound UI can
     // say so and re-read what it is now allowed to show.
     public static final String ACTION_MDM_POLICY_APPLIED = "io.netbird.client.intent.action.MDM_POLICY_APPLIED";
@@ -264,7 +267,11 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
             // Sent every time a trigger or the trusted-network list changes
             // (not just when arming from zero), so a toggle flip is acted on
             // immediately instead of waiting for the next network event.
-            autoConnectController.onSettingsChanged();
+            if (intent.getBooleanExtra(EXTRA_USER_EDIT, false)) {
+                autoConnectController.onSettingsChanged();
+            } else {
+                autoConnectController.onMonitoringResync();
+            }
             return START_STICKY;
         }
         if (ACTION_STOP_MONITORING.equals(intent.getAction())) {
@@ -473,7 +480,7 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
             // the explicit arming paths, which would otherwise leave a
             // still-armed auto-connect setup unmonitored after this session
             // disconnects.
-            AutoConnectArmer.sync(VPNService.this);
+            AutoConnectArmer.resync(VPNService.this);
         }
 
         public void stopEngine() {

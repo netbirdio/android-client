@@ -50,6 +50,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     // "disconnect on no network" doesn't fire mid-switch.
     private static final long DISCONNECT_GRACE_MS = 8000;
     private static final long WATCH_INTERVAL_MS = 1000;
+    private static final String WIFI_UNKNOWN = "WIFI:unknown";
     // shortcut: gives up after 30 polls (about 30 s); a connect slower than that is left to the next network event.
     private static final int WATCH_MAX_ATTEMPTS = 30;
 
@@ -198,13 +199,24 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      * network events leave it alone.
      */
     public void onSettingsChanged() {
-        Log.d(LOGTAG, "settings changed, re-evaluating immediately");
+        Log.d(LOGTAG, "settings changed by the user, re-evaluating immediately");
         clearPause("trigger settings changed");
         scheduler.cancel(reevaluateRunnable);
         if (autoStarted && host.isEngineRunning()
                 && (!preferences.isAnyTriggerArmed() || (hasInternet && !triggerMatches(currentActiveType())))) {
             releaseOwnership("trigger settings changed, session handed to the user");
         }
+        evaluate(true, false);
+    }
+
+    /**
+     * Called for a monitoring re-arm that is not a preference edit (the sync after every connect,
+     * boot, a permission grant). It re-evaluates, but never releases ownership or ends a pause: a
+     * network that stops matching while the session connects is handled by the post-connect check.
+     */
+    public void onMonitoringResync() {
+        Log.d(LOGTAG, "monitoring resync, re-evaluating (ownership and pause kept)");
+        scheduler.cancel(reevaluateRunnable);
         evaluate(true, false);
     }
 
@@ -270,19 +282,41 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         if (type == Constants.NetworkType.WIFI) {
             WifiInfoProvider.WifiSnapshot snapshot = wifiInfoProvider == null ? null : wifiInfoProvider.currentWifi();
             if (snapshot == null) {
-                return "WIFI:unknown";
+                return WIFI_UNKNOWN;
             }
             if (snapshot.ssid != null) {
                 return "WIFI:ssid:" + snapshot.ssid;
             }
-            return snapshot.bssid != null ? "WIFI:bssid:" + snapshot.bssid : "WIFI:unknown";
+            return snapshot.bssid != null ? "WIFI:bssid:" + snapshot.bssid : WIFI_UNKNOWN;
         }
         return "type:" + type;
     }
 
+    /**
+     * @param recorded identity recorded at the manual disconnect
+     * @param current identity now
+     * @return true if the user is on a different network: another transport, or a readable Wi-Fi
+     *         identity of the same kind that differs. An unreadable Wi-Fi identity (location
+     *         access lost or gained) says nothing, so it never counts as a change.
+     */
+    static boolean isDifferentNetwork(String recorded, String current) {
+        if (recorded.equals(current)) {
+            return false;
+        }
+        boolean bothWifi = recorded.startsWith("WIFI:") && current.startsWith("WIFI:");
+        if (!bothWifi) {
+            return true;
+        }
+        if (WIFI_UNKNOWN.equals(recorded) || WIFI_UNKNOWN.equals(current)) {
+            return false;
+        }
+        boolean sameKind = recorded.startsWith("WIFI:ssid:") == current.startsWith("WIFI:ssid:");
+        return sameKind;
+    }
+
     /** Ends the pause if the network is no longer the one the user disconnected on. */
     private void clearPauseIfNetworkChanged() {
-        if (paused && !networkIdentity().equals(pausedIdentity)) {
+        if (paused && isDifferentNetwork(pausedIdentity, networkIdentity())) {
             clearPause("network changed since the manual disconnect");
         }
     }

@@ -48,7 +48,7 @@ public class AutoConnectFragment extends Fragment {
                     // permission was missing was silently suppressed, not
                     // queued — re-arming re-posts it now that we actually can
                     // show it, instead of waiting for the next network event.
-                    AutoConnectArmer.sync(requireContext());
+                    AutoConnectArmer.resync(requireContext());
                 }
             });
 

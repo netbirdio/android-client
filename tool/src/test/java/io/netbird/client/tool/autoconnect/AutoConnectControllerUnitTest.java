@@ -562,4 +562,95 @@ public class AutoConnectControllerUnitTest {
 
         assertEquals(0, host.disconnects);
     }
+
+    @Test
+    public void monitoringResyncWhileConnectingKeepsOwnershipAndDisconnectsOnceConnected() {
+        startAutoSession();
+        host.connected = false; // connecting
+        // The network stops matching, then the resync intent from the connect arrives.
+        controller.onNetworkLost(Constants.NetworkType.MOBILE);
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+
+        controller.onMonitoringResync();
+        assertTrue(controller.ownsConnection());
+        assertEquals(0, host.disconnects);
+
+        host.connected = true;
+        controller.onEngineConnected();
+        scheduler.runPending();
+
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void userPreferenceEditStillReleasesOwnershipWhereAResyncDoesNot() {
+        startAutoSession();
+        preferences.setMobileTriggerEnabled(false);
+        preferences.setWifiTriggerEnabled(true); // armed, but not for this network
+
+        controller.onMonitoringResync();
+        assertTrue(controller.ownsConnection());
+
+        controller.onSettingsChanged();
+        assertFalse(controller.ownsConnection());
+        assertEquals(0, host.disconnects);
+    }
+
+    @Test
+    public void monitoringResyncDoesNotEndTheManualDisconnectPause() {
+        startAutoSession();
+        manualDisconnect();
+
+        controller.onMonitoringResync();
+
+        assertEquals(1, host.connects);
+    }
+
+    @Test
+    public void readableSsidThenUnreadableKeepsThePause() {
+        FakeWifi wifi = new FakeWifi();
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
+        controller = new AutoConnectController(preferences, wifi, host, scheduler);
+        host.controller = controller;
+        preferences.setWifiTriggerEnabled(true);
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.reevaluateNow();
+        manualDisconnect();
+
+        wifi.snapshot = null; // location access lost: SSID and BSSID are masked
+        controller.reevaluateNow();
+        assertEquals(1, host.connects);
+
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
+        controller.reevaluateNow();
+        assertEquals(1, host.connects);
+    }
+
+    @Test
+    public void unreadableThenReadableSsidKeepsThePause() {
+        FakeWifi wifi = new FakeWifi();
+        wifi.snapshot = null;
+        controller = new AutoConnectController(preferences, wifi, host, scheduler);
+        host.controller = controller;
+        preferences.setWifiTriggerEnabled(true);
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.reevaluateNow();
+        manualDisconnect();
+
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
+        controller.reevaluateNow();
+
+        assertEquals(1, host.connects);
+    }
+
+    @Test
+    public void isDifferentNetworkOnlyForTransportChangeOrDifferentReadableIdentity() {
+        assertTrue(AutoConnectController.isDifferentNetwork("type:2", "WIFI:ssid:Cafe"));
+        assertTrue(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "type:2"));
+        assertTrue(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:ssid:Office"));
+        assertFalse(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:ssid:Cafe"));
+        assertFalse(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:unknown"));
+        assertFalse(AutoConnectController.isDifferentNetwork("WIFI:unknown", "WIFI:ssid:Cafe"));
+        assertFalse(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:bssid:AA"));
+    }
 }
