@@ -43,6 +43,16 @@ public final class AutoConnectArmer {
         send(context, false);
     }
 
+    /**
+     * @param last the permission state seen the last time the screen checked, null before the first check
+     * @param now the state now
+     * @return true if the screen saw the state change (e.g. while away in system settings), so it
+     *         should {@link #resync}; never on the first check
+     */
+    public static boolean stateChanged(Integer last, int now) {
+        return last != null && last != now;
+    }
+
     private static void send(Context context, boolean userEdit) {
         AutoConnectPreferences preferences = new AutoConnectPreferences(context);
         boolean armed = preferences.isAnyTriggerArmed();

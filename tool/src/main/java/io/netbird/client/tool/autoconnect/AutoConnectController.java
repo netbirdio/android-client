@@ -86,6 +86,8 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     // network changes (see networkIdentity) or the user acts again.
     private volatile boolean paused = false;
     private volatile String pausedIdentity = null;
+    // True while a debounced or grace-period evaluation is queued; a resync leaves it to run.
+    private volatile boolean reevalPending = false;
 
     /**
      * @param preferences trigger settings and trusted-network list
@@ -138,7 +140,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
      */
     public void dispose() {
         disposed = true;
-        scheduler.cancel(reevaluateRunnable);
+        cancelReevaluate();
         scheduler.cancel(watchRunnable);
     }
 
@@ -201,7 +203,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     public void onSettingsChanged() {
         Log.d(LOGTAG, "settings changed by the user, re-evaluating immediately");
         clearPause("trigger settings changed");
-        scheduler.cancel(reevaluateRunnable);
+        cancelReevaluate();
         if (autoStarted && host.isEngineRunning()
                 && (!preferences.isAnyTriggerArmed() || (hasInternet && !triggerMatches(currentActiveType())))) {
             releaseOwnership("trigger settings changed, session handed to the user");
@@ -211,13 +213,17 @@ public class AutoConnectController implements NetworkAvailabilityListener {
 
     /**
      * Called for a monitoring re-arm that is not a preference edit (the sync after every connect,
-     * boot, a permission grant). It re-evaluates, but never releases ownership or ends a pause: a
-     * network that stops matching while the session connects is handled by the post-connect check.
+     * boot, a permission grant). It re-evaluates, including a disconnect of an auto-started
+     * connected session (a permission grant can make a trusted SSID readable), but never releases
+     * ownership or ends a pause, and never cancels a queued evaluation: while one is pending
+     * (debounce or no-network grace) the resync does not disconnect, so that window is respected.
+     * A session still connecting is left to the post-connect check.
      */
     public void onMonitoringResync() {
-        Log.d(LOGTAG, "monitoring resync, re-evaluating (ownership and pause kept)");
-        scheduler.cancel(reevaluateRunnable);
-        evaluate(true, false);
+        boolean disconnectNow = !reevalPending;
+        Log.d(LOGTAG, "monitoring resync, re-evaluating (ownership and pause kept, disconnect "
+                + (disconnectNow ? "allowed" : "left to the queued evaluation") + ")");
+        evaluate(true, disconnectNow);
     }
 
     /**
@@ -267,7 +273,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     private void endSession() {
         releaseOwnership(selfAction ? selfReason : "session ended by user start/stop");
         generation.incrementAndGet();
-        scheduler.cancel(reevaluateRunnable);
+        cancelReevaluate();
         scheduler.cancel(watchRunnable);
     }
 
@@ -316,7 +322,15 @@ public class AutoConnectController implements NetworkAvailabilityListener {
 
     /** Ends the pause if the network is no longer the one the user disconnected on. */
     private void clearPauseIfNetworkChanged() {
-        if (paused && isDifferentNetwork(pausedIdentity, networkIdentity())) {
+        if (!paused) {
+            return;
+        }
+        String current = networkIdentity();
+        if (WIFI_UNKNOWN.equals(pausedIdentity) && current.startsWith("WIFI:") && !WIFI_UNKNOWN.equals(current)) {
+            // First readable identity after an unreadable one becomes the baseline, pause kept.
+            pausedIdentity = current;
+            Log.d(LOGTAG, "manual-disconnect pause baseline set to " + current);
+        } else if (isDifferentNetwork(pausedIdentity, current)) {
             clearPause("network changed since the manual disconnect");
         }
     }
@@ -423,14 +437,22 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         if (disposed) {
             return;
         }
-        scheduler.cancel(reevaluateRunnable);
+        cancelReevaluate();
+        reevalPending = true;
         scheduler.postDelayed(reevaluateRunnable, delayMs);
+    }
+
+    /** Drops the queued evaluation, if any. */
+    private void cancelReevaluate() {
+        scheduler.cancel(reevaluateRunnable);
+        reevalPending = false;
     }
 
     /**
      * Compares the current network against the enabled triggers and connects or disconnects the engine accordingly; with no internet it only disconnects if "disconnect on no network" is enabled.
      */
     void reevaluateNow() {
+        reevalPending = false;
         evaluate(true, true);
     }
 

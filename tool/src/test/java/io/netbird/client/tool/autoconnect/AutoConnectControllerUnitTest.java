@@ -653,4 +653,120 @@ public class AutoConnectControllerUnitTest {
         assertFalse(AutoConnectController.isDifferentNetwork("WIFI:unknown", "WIFI:ssid:Cafe"));
         assertFalse(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:bssid:AA"));
     }
+
+    /** Preferences with a fixed trusted list (the stub SharedPreferences cannot hold one). */
+    private static class TrustedPrefs extends AutoConnectPreferences {
+        TrustedPrefs(SharedPreferences prefs) { super(prefs); }
+
+        @Override
+        public java.util.List<TrustedNetwork> getTrustedNetworks() {
+            return java.util.Collections.singletonList(new TrustedNetwork("Cafe", null));
+        }
+    }
+
+    private FakeWifi useWifi(AutoConnectPreferences prefs) {
+        FakeWifi wifi = new FakeWifi();
+        preferences = prefs;
+        controller = new AutoConnectController(preferences, wifi, host, scheduler);
+        host.controller = controller;
+        return wifi;
+    }
+
+    @Test
+    public void resyncDuringNoNetworkGraceKeepsThePendingDisconnect() {
+        startAutoSession();
+        preferences.setDisconnectOnNoNetworkEnabled(true);
+        controller.onInternetAvailabilityChanged(false); // queues the 8 s grace evaluation
+
+        controller.onMonitoringResync();
+        assertEquals(0, host.disconnects); // grace window respected
+        assertTrue(scheduler.hasPending());
+        assertTrue(controller.ownsConnection());
+
+        scheduler.runPending();
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void resyncDuringDebounceKeepsThePendingDisconnect() {
+        startAutoSession();
+        controller.onNetworkLost(Constants.NetworkType.MOBILE);
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI); // wifi trigger is off: queued debounce
+
+        controller.onMonitoringResync();
+        assertEquals(0, host.disconnects);
+        assertTrue(scheduler.hasPending());
+
+        scheduler.runPending();
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void locationGrantMakingATrustedSsidReadableDisconnectsAnOwnedConnectedSession() {
+        FakeWifi wifi = useWifi(new TrustedPrefs(new MemoryPrefs()));
+        preferences.setWifiTriggerEnabled(true);
+        wifi.snapshot = null; // location denied: SSID unreadable, so not recognised as trusted
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.reevaluateNow();
+        assertEquals(1, host.connects);
+        assertTrue(controller.ownsConnection());
+
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01"); // permission granted
+        controller.onMonitoringResync();
+
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void resyncWithNothingChangedKeepsOwnershipAndPause() {
+        startAutoSession();
+        controller.onMonitoringResync();
+        assertTrue(controller.ownsConnection());
+        assertEquals(0, host.disconnects);
+
+        manualDisconnect();
+        controller.onMonitoringResync();
+        controller.onMonitoringResync();
+        assertEquals(1, host.connects); // pause still holds
+    }
+
+    @Test
+    public void unknownBaselineBecomesFirstReadableIdentityThenDifferentOneClearsThePause() {
+        FakeWifi wifi = useWifi(new AutoConnectPreferences(new MemoryPrefs()));
+        preferences.setWifiTriggerEnabled(true);
+        wifi.snapshot = null;
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.reevaluateNow();
+        manualDisconnect(); // paused on an unreadable identity
+
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
+        controller.reevaluateNow();
+        assertEquals(1, host.connects); // kept, "Cafe" is now the baseline
+
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Office", "AA:BB:CC:DD:EE:02");
+        controller.reevaluateNow();
+        assertEquals(2, host.connects); // cleared
+    }
+
+    @Test
+    public void knownBaselineSurvivesTheIdentityBecomingUnreadable() {
+        FakeWifi wifi = useWifi(new AutoConnectPreferences(new MemoryPrefs()));
+        preferences.setWifiTriggerEnabled(true);
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
+        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
+        controller.reevaluateNow();
+        manualDisconnect();
+
+        wifi.snapshot = null;
+        controller.reevaluateNow();
+        assertEquals(1, host.connects); // kept
+
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
+        controller.reevaluateNow();
+        assertEquals(1, host.connects); // baseline unchanged, still kept
+
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Office", "AA:BB:CC:DD:EE:02");
+        controller.reevaluateNow();
+        assertEquals(2, host.connects); // a different readable SSID clears it
+    }
 }

@@ -39,10 +39,14 @@ public class AutoConnectFragment extends Fragment {
 
     private FragmentAutoConnectBinding binding;
     private AutoConnectPreferences preferences;
+    // Notification state (0 off, 1 on) at the last check; null until the first, so opening the
+    // screen never resyncs by itself. Catches a change made in system settings while away.
+    private Integer lastNotificationState = null;
 
     private final ActivityResultLauncher<String> requestNotificationPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
                 updateNotificationPermissionBanner();
+                lastNotificationState = notificationState();
                 if (granted) {
                     // Any notification VPNService tried to post while this
                     // permission was missing was silently suppressed, not
@@ -126,7 +130,19 @@ public class AutoConnectFragment extends Fragment {
         if (binding != null && preferences != null) {
             binding.switchConnectOnWifi.setChecked(preferences.isWifiTriggerEnabled());
             updatePermissionBanners();
+            int state = notificationState();
+            boolean changed = AutoConnectArmer.stateChanged(lastNotificationState, state);
+            lastNotificationState = state;
+            if (changed) {
+                // Same as the runtime-permission callback: re-posts a consent notification that
+                // was suppressed while notifications were off.
+                AutoConnectArmer.resync(requireContext());
+            }
         }
+    }
+
+    private int notificationState() {
+        return NotificationManagerCompat.from(requireContext()).areNotificationsEnabled() ? 1 : 0;
     }
 
     /**
