@@ -247,6 +247,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         }
     }
 
+    /** Starts a new session generation and cancels the post-connect watch, so work queued for the old session goes stale. */
     private void endSession() {
         generation.incrementAndGet();
         scheduler.cancel(watchRunnable);
@@ -260,6 +261,11 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         endSession();
     }
 
+    /**
+     * Starts the manual override on the current network identity and publishes the paused status.
+     *
+     * @param reason what the user did, for the log
+     */
     private void setOverride(String reason) {
         overrideIdentity = networkIdentity();
         Log.i(LOGTAG, "manual override set (" + reason + ") on " + overrideIdentity);

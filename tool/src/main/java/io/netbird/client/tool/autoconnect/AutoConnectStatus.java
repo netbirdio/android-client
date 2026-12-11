@@ -10,12 +10,14 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public final class AutoConnectStatus {
     /** Called, on whichever thread changed the flag, when it changes. */
     public interface Listener {
+        /** Called after {@link AutoConnectStatus#isPaused()} changed. */
         void onPausedChanged();
     }
 
     private static final CopyOnWriteArrayList<Listener> LISTENERS = new CopyOnWriteArrayList<>();
     private static volatile boolean paused = false;
 
+    /** Not instantiable; all members are static. */
     private AutoConnectStatus() {
     }
 
@@ -24,6 +26,11 @@ public final class AutoConnectStatus {
         return paused;
     }
 
+    /**
+     * Updates the flag and notifies listeners if it changed.
+     *
+     * @param value true while a manual override holds auto-connect off
+     */
     static void setPaused(boolean value) {
         if (paused != value) {
             paused = value;

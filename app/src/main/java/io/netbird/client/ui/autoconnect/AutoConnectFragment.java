@@ -174,6 +174,7 @@ public class AutoConnectFragment extends Fragment {
         binding.btnAutoConnectResume.setVisibility(paused ? View.VISIBLE : View.GONE);
     }
 
+    /** @return 1 if notifications are enabled for the app, otherwise 0 */
     private int notificationState() {
         return NotificationManagerCompat.from(requireContext()).areNotificationsEnabled() ? 1 : 0;
     }
