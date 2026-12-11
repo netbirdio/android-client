@@ -13,15 +13,19 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Keeps the engine's connected/disconnected state in sync with the trigger
- * rules in {@link AutoConnectPreferences}: connects when the current network
- * satisfies an enabled trigger, and disconnects again if it later stops
- * satisfying any enabled trigger (not just on total network loss). Reacts to
- * both network changes (subscribed to {@code NetworkChangeDetector}
- * alongside the engine's own roaming listener) and to settings changes
- * ({@link #onSettingsChanged()}, called by {@code VPNService} whenever a
- * trigger or the trusted-network list is edited), so flipping a toggle takes
- * effect immediately rather than waiting for the next network event.
+ * Keeps the engine's connected/disconnected state in line with the trigger rules in
+ * {@link AutoConnectPreferences}, whoever started the session: a network that matches an armed
+ * trigger (and is not a trusted Wi-Fi) should be connected, any other should not.
+ *
+ * <p>One piece of state limits that: a <em>manual override</em>. When the user connects or
+ * disconnects by hand, auto-connect takes no action until the network identity changes (see
+ * {@link #networkIdentity()}), the user edits a setting, or the user taps Resume. The override
+ * lives in memory only, so a process restart or reboot simply applies the rules again.
+ *
+ * <p>Reacts to network changes (subscribed to {@code NetworkChangeDetector} alongside the
+ * engine's own roaming listener) and to settings changes ({@link #onSettingsChanged()}).
+ * A session that is still connecting or logging in is never disconnected; a short watch waits
+ * for the connected state and applies the rules then.
  *
  * <p>Deliberately keyed off {@code onNetworkAvailable}/{@code onNetworkLost}/
  * {@code onNetworkValidated} rather than {@code onDefaultNetworkTypeChanged}:
@@ -66,26 +70,20 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     private final Map<Integer, Boolean> availableTypes = new ConcurrentHashMap<>();
     private final Map<Integer, Boolean> validatedTypes = new ConcurrentHashMap<>();
     private volatile boolean hasInternet = true;
-    // True only while the running connection was started by this controller;
-    // it alone may be disconnected by it. Cleared by any other connect or stop.
-    private volatile boolean autoStarted = false;
-    // Bumped whenever the session changes hands or ends (manual connect/stop,
-    // engine stop), so work queued for an earlier session can tell it is stale.
+    // Bumped whenever the session starts or ends, so a watch queued for an
+    // earlier session can tell it is stale.
     private final AtomicInteger generation = new AtomicInteger();
-    // After auto-connect starts a session it polls, until the engine's status
-    // reads connected, so the check never runs before that status flips.
+    // While a disconnect waits for the engine to finish connecting, this polls
+    // the engine status until it reads connected, then applies the rules.
     private volatile int watchGeneration;
     private volatile int watchAttempts;
     private final Runnable watchRunnable = this::checkAfterConnect;
     // Set while this controller itself asks the host to connect or disconnect,
     // so those calls are not mistaken for the user's own.
     private volatile boolean selfAction = false;
-    // Why auto-connect itself is stopping the engine, for the ownership log line.
-    private volatile String selfReason = "auto-connect action";
-    // After the user disconnects by hand, auto-connect stays off until the
-    // network changes (see networkIdentity) or the user acts again.
-    private volatile boolean paused = false;
-    private volatile String pausedIdentity = null;
+    // The network identity (see networkIdentity) the user connected or disconnected on, or null
+    // when there is no manual override. While set, auto-connect takes no action.
+    private volatile String overrideIdentity = null;
     // True while a debounced or grace-period evaluation is queued; a resync leaves it to run.
     private volatile boolean reevalPending = false;
 
@@ -132,26 +130,27 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         this.wifiInfoProvider = wifiInfoProvider;
         this.host = host;
         this.scheduler = scheduler;
+        AutoConnectStatus.setPaused(false);
     }
 
     /**
-     * Stops all further evaluation: cancels the queued one and makes every later callback a no-op.
+     * Stops all further evaluation: cancels the queued ones and makes every later callback a no-op.
      * Called when the hosting service is destroyed.
      */
     public void dispose() {
         disposed = true;
         cancelReevaluate();
         scheduler.cancel(watchRunnable);
+        AutoConnectStatus.setPaused(false);
     }
 
     /**
-     * Called when the engine reports it is connected, so a disconnect that was
-     * deferred while it was still connecting is retried instead of waiting for
-     * the next network or settings event.
+     * Called when the engine reports it is connected: applies the rules once the engine status
+     * reads connected (it lags the callback by a few seconds), unless a manual override holds.
      */
     public void onEngineConnected() {
-        Log.d(LOGTAG, "engine connected callback: owned=" + autoStarted);
-        if (disposed || !autoStarted) {
+        Log.d(LOGTAG, "engine connected callback: override=" + (overrideIdentity != null));
+        if (disposed || overrideIdentity != null) {
             return;
         }
         startWatch(0);
@@ -170,13 +169,13 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     }
 
     /**
-     * Runs until the engine status reads connected, for the same auto-started session, then
-     * re-evaluates once (disconnecting if the network no longer matches). It never starts a
-     * connection, so a manual stop in the meantime cannot be undone by it.
+     * Runs until the engine status reads connected, for the same session, then applies the rules
+     * once, disconnect only: it never starts a connection, so a manual stop in the meantime
+     * cannot be undone by it.
      */
     private void checkAfterConnect() {
-        if (disposed || !autoStarted || watchGeneration != generation.get() || !host.isEngineRunning()) {
-            Log.d(LOGTAG, "post-connect watch ended: session no longer live and owned");
+        if (disposed || watchGeneration != generation.get() || !host.isEngineRunning()) {
+            Log.d(LOGTAG, "post-connect watch ended: session no longer live");
             return;
         }
         if (!host.isEngineConnected()) {
@@ -187,94 +186,97 @@ public class AutoConnectController implements NetworkAvailabilityListener {
             scheduler.postDelayed(watchRunnable, WATCH_INTERVAL_MS);
             return;
         }
-        Log.d(LOGTAG, "post-connect evaluation: engine connected, owned=" + autoStarted);
-        evaluate(false, true);
+        Log.d(LOGTAG, "post-connect evaluation: engine connected");
+        apply(false, true);
     }
 
     /**
-     * Called whenever a trigger toggle or the trusted-network list changes,
-     * so the connection reacts right away instead of waiting for the next
-     * network event — e.g. enabling "Connect on mobile data" while already
-     * on mobile data connects immediately. A change made by the user never
-     * disconnects: if the running auto-started session no longer matches any
-     * armed trigger, it is handed to the user (ownership released), so later
-     * network events leave it alone.
+     * Called whenever the user edits a trigger toggle or the trusted-network list. Ends any manual
+     * override and connects right away if the network now qualifies, but never disconnects: a
+     * settings edit does not take a running session away.
      */
     public void onSettingsChanged() {
         Log.d(LOGTAG, "settings changed by the user, re-evaluating immediately");
-        clearPause("trigger settings changed");
+        clearOverride("trigger settings changed");
         cancelReevaluate();
-        if (autoStarted && host.isEngineRunning()
-                && (!preferences.isAnyTriggerArmed() || (hasInternet && !triggerMatches(currentActiveType())))) {
-            releaseOwnership("trigger settings changed, session handed to the user");
-        }
-        evaluate(true, false);
+        apply(true, false);
     }
 
     /**
      * Called for a monitoring re-arm that is not a preference edit (the sync after every connect,
-     * boot, a permission grant). It re-evaluates, including a disconnect of an auto-started
-     * connected session (a permission grant can make a trusted SSID readable), but never releases
-     * ownership or ends a pause, and never cancels a queued evaluation: while one is pending
-     * (debounce or no-network grace) the resync does not disconnect, so that window is respected.
-     * A session still connecting is left to the post-connect check.
+     * boot, a permission grant). Applies the rules in full but leaves the override alone and never
+     * cancels a queued evaluation: while one is pending (debounce or no-network grace) the resync
+     * does not disconnect, so that window is respected.
      */
     public void onMonitoringResync() {
         boolean disconnectNow = !reevalPending;
-        Log.d(LOGTAG, "monitoring resync, re-evaluating (ownership and pause kept, disconnect "
+        Log.d(LOGTAG, "monitoring resync, applying rules (override kept, disconnect "
                 + (disconnectNow ? "allowed" : "left to the queued evaluation") + ")");
-        evaluate(true, disconnectNow);
+        apply(true, disconnectNow);
+    }
+
+    /** Called when the user taps Resume: ends the manual override and applies the rules in full. */
+    public void onResume() {
+        Log.d(LOGTAG, "resume requested by the user");
+        clearOverride("resumed by user");
+        cancelReevaluate();
+        apply(true, true);
     }
 
     /**
-     * Records the transport as available and schedules a debounced re-evaluation.
-     *
-     * @param networkType one of {@link Constants.NetworkType}
-     */
-    /**
-     * Called when the engine is about to be stopped. Forgets ownership, starts a new session
-     * generation and cancels queued evaluations so none can act on the old session. When the
-     * user is the one stopping a running engine (not this controller), auto-connect also
-     * pauses on the current network, so it does not undo the disconnect.
+     * Called when the engine is about to be stopped. Starts a new session generation, cancels
+     * the watch, and when the user is the one stopping a running engine (not this controller)
+     * sets the manual override on the current network.
      */
     public void onUserStop() {
         boolean wasRunning = host.isEngineRunning();
         endSession();
         if (!selfAction && wasRunning) {
-            pausedIdentity = networkIdentity();
-            paused = true;
-            Log.i(LOGTAG, "manual disconnect, pausing auto-connect on " + pausedIdentity);
+            setOverride("manual disconnect");
         }
     }
 
     /**
-     * Called when the engine is about to be started. Forgets ownership like {@link #onUserStop()},
-     * and when the user is the one connecting (not this controller) ends any pause.
+     * Called when the engine is about to be started. Starts a new session generation, and when
+     * the user is the one connecting (not this controller) sets the manual override.
      */
     public void onUserStart() {
         endSession();
         if (!selfAction) {
-            clearPause("manual connect");
+            setOverride("manual connect");
         }
-    }
-
-    /**
-     * Clears ownership of the running session, logging it if it was held.
-     *
-     * @param reason why, for the log
-     */
-    private void releaseOwnership(String reason) {
-        if (autoStarted) {
-            Log.i(LOGTAG, "ownership released: " + reason);
-        }
-        autoStarted = false;
     }
 
     private void endSession() {
-        releaseOwnership(selfAction ? selfReason : "session ended by user start/stop");
         generation.incrementAndGet();
-        cancelReevaluate();
         scheduler.cancel(watchRunnable);
+    }
+
+    /**
+     * Called when the engine has stopped, for whatever reason: ends the session generation.
+     * A queued evaluation is kept, since it may still need to reconnect.
+     */
+    public void onEngineStopped() {
+        endSession();
+    }
+
+    private void setOverride(String reason) {
+        overrideIdentity = networkIdentity();
+        Log.i(LOGTAG, "manual override set (" + reason + ") on " + overrideIdentity);
+        AutoConnectStatus.setPaused(true);
+    }
+
+    /**
+     * Ends the manual override, logging why if one was active.
+     *
+     * @param reason why, for the log
+     */
+    private void clearOverride(String reason) {
+        if (overrideIdentity != null) {
+            Log.i(LOGTAG, "manual override cleared: " + reason);
+        }
+        overrideIdentity = null;
+        AutoConnectStatus.setPaused(false);
     }
 
     /**
@@ -299,7 +301,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
     }
 
     /**
-     * @param recorded identity recorded at the manual disconnect
+     * @param recorded identity recorded when the override was set
      * @param current identity now
      * @return true if the user is on a different network: another transport, or a readable Wi-Fi
      *         identity of the same kind that differs. An unreadable Wi-Fi identity (location
@@ -316,50 +318,23 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         if (WIFI_UNKNOWN.equals(recorded) || WIFI_UNKNOWN.equals(current)) {
             return false;
         }
-        boolean sameKind = recorded.startsWith("WIFI:ssid:") == current.startsWith("WIFI:ssid:");
-        return sameKind;
+        return recorded.startsWith("WIFI:ssid:") == current.startsWith("WIFI:ssid:");
     }
 
-    /** Ends the pause if the network is no longer the one the user disconnected on. */
-    private void clearPauseIfNetworkChanged() {
-        if (!paused) {
+    /** Ends the override if the network is no longer the one the user acted on. */
+    private void clearOverrideIfNetworkChanged() {
+        String recorded = overrideIdentity;
+        if (recorded == null) {
             return;
         }
         String current = networkIdentity();
-        if (WIFI_UNKNOWN.equals(pausedIdentity) && current.startsWith("WIFI:") && !WIFI_UNKNOWN.equals(current)) {
-            // First readable identity after an unreadable one becomes the baseline, pause kept.
-            pausedIdentity = current;
-            Log.d(LOGTAG, "manual-disconnect pause baseline set to " + current);
-        } else if (isDifferentNetwork(pausedIdentity, current)) {
-            clearPause("network changed since the manual disconnect");
+        if (WIFI_UNKNOWN.equals(recorded) && current.startsWith("WIFI:") && !WIFI_UNKNOWN.equals(current)) {
+            // First readable identity after an unreadable one becomes the baseline, override kept.
+            overrideIdentity = current;
+            Log.d(LOGTAG, "manual override baseline set to " + current);
+        } else if (isDifferentNetwork(recorded, current)) {
+            clearOverride("network changed");
         }
-    }
-
-    /**
-     * Ends the manual-disconnect pause, logging why if one was active.
-     *
-     * @param reason why, for the log
-     */
-    private void clearPause(String reason) {
-        if (paused) {
-            Log.i(LOGTAG, "manual-disconnect pause cleared: " + reason);
-        }
-        paused = false;
-    }
-
-    /**
-     * Called when the engine has stopped, for whatever reason: forgets ownership and ends the
-     * session generation. A queued evaluation is kept, since it may still need to reconnect.
-     */
-    public void onEngineStopped() {
-        releaseOwnership("engine stopped");
-        generation.incrementAndGet();
-        scheduler.cancel(watchRunnable);
-    }
-
-    /** @return true if the running connection was started by auto-connect rather than the user */
-    public boolean ownsConnection() {
-        return autoStarted;
     }
 
     @Override
@@ -448,27 +423,26 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         reevalPending = false;
     }
 
-    /**
-     * Compares the current network against the enabled triggers and connects or disconnects the engine accordingly; with no internet it only disconnects if "disconnect on no network" is enabled.
-     */
+    /** Applies the rules to the current network: connects or disconnects the engine accordingly. */
     void reevaluateNow() {
         reevalPending = false;
-        evaluate(true, true);
+        apply(true, true);
     }
 
     /**
      * @param allowConnect false to only ever disconnect, never start a connection
-     * @param allowDisconnect false to only ever connect, never disconnect (user-made settings changes)
+     * @param allowDisconnect false to only ever connect, never disconnect (settings edits)
      */
-    private void evaluate(boolean allowConnect, boolean allowDisconnect) {
+    private void apply(boolean allowConnect, boolean allowDisconnect) {
         if (disposed || !preferences.isAnyTriggerArmed()) {
             return;
         }
-        boolean running = host.isEngineRunning();
-        if (!running) {
-            releaseOwnership("engine not running");
+        clearOverrideIfNetworkChanged();
+        if (overrideIdentity != null) {
+            Log.d(LOGTAG, "reevaluate: manual override holds, no action");
+            return;
         }
-        clearPauseIfNetworkChanged();
+        boolean running = host.isEngineRunning();
 
         if (!hasInternet) {
             boolean shouldDisconnect = preferences.isDisconnectOnNoNetworkEnabled() && running;
@@ -476,7 +450,7 @@ public class AutoConnectController implements NetworkAvailabilityListener {
                     + preferences.isDisconnectOnNoNetworkEnabled() + " running=" + running
                     + " -> disconnect=" + shouldDisconnect);
             if (shouldDisconnect && allowDisconnect) {
-                disconnectIfOwned("no network");
+                disconnectWhenConnected("no network");
             }
             return;
         }
@@ -487,11 +461,11 @@ public class AutoConnectController implements NetworkAvailabilityListener {
                 + " running=" + running + " available=" + availableTypes.keySet()
                 + " validated=" + validatedTypes.keySet());
         if (matches && !running) {
-            if (allowConnect && !paused) {
+            if (allowConnect) {
                 connectIfPossible();
             }
         } else if (!matches && running && allowDisconnect) {
-            disconnectIfOwned("network no longer matches a trigger");
+            disconnectWhenConnected("network no longer matches a trigger");
         }
     }
 
@@ -559,34 +533,30 @@ public class AutoConnectController implements NetworkAvailabilityListener {
         } finally {
             selfAction = false;
         }
-        // After requestConnect: starting the engine clears ownership, so setting
-        // it first would be undone.
-        autoStarted = true;
-        Log.i(LOGTAG, "ownership set: session started by auto-connect");
+        // After requestConnect, which starts a new session generation.
         startWatch(WATCH_INTERVAL_MS);
     }
 
     /**
-     * Disconnects only a connection this controller started, and only once it
-     * is fully connected, so a manual connection or one still connecting or
-     * logging in is never cancelled.
+     * Disconnects only once the engine is fully connected, so a session still connecting or
+     * logging in is never cancelled; in that case it waits for the connected state and applies
+     * the rules then.
      *
      * @param why what made the network unsuitable, for the log
      */
-    private void disconnectIfOwned(String why) {
-        if (!autoStarted || !host.isEngineConnected()) {
-            Log.d(LOGTAG, "not disconnecting: autoStarted=" + autoStarted);
+    private void disconnectWhenConnected(String why) {
+        if (!host.isEngineConnected()) {
+            Log.d(LOGTAG, "not disconnecting yet: still connecting, will re-check once connected");
+            startWatch(WATCH_INTERVAL_MS);
             return;
         }
-        Log.i(LOGTAG, "network no longer satisfies auto-connect, requesting disconnect");
-        selfReason = "auto-connect disconnect (" + why + ")";
+        Log.i(LOGTAG, "network no longer satisfies auto-connect, requesting disconnect (" + why + ")");
         selfAction = true;
         try {
             host.requestDisconnect();
         } finally {
             selfAction = false;
         }
-        releaseOwnership(selfReason); // no-op if the stop already released it
     }
 
     /**

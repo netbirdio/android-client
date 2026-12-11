@@ -52,27 +52,31 @@ public class AutoConnectControllerUnitTest {
     private static class FakeHost implements AutoConnectHost {
         boolean running;
         boolean connected;
+        boolean connectedOnStart = true; // false: the engine stays "connecting" after a start
+        boolean consent = true;
         int connects;
         int disconnects;
+        int consentNotices;
         // Stands in for VPNService's binder, which tells the controller about every start and stop.
         AutoConnectController controller;
 
         @Override public boolean isEngineRunning() { return running; }
         @Override public boolean isEngineConnected() { return connected; }
-        @Override public boolean hasVpnConsent() { return true; }
+        @Override public boolean hasVpnConsent() { return consent; }
         @Override public void requestConnect() {
             connects++;
-            if (controller != null) controller.onUserStart();
+            controller.onUserStart();
             running = true;
-            connected = true;
+            connected = connectedOnStart;
         }
         @Override public void requestDisconnect() {
             disconnects++;
-            if (controller != null) controller.onUserStop();
+            controller.onUserStop();
             running = false;
             connected = false;
+            controller.onEngineStopped();
         }
-        @Override public void notifyConsentRequired() { }
+        @Override public void notifyConsentRequired() { consentNotices++; }
     }
 
     /** Records scheduled work so tests run it by hand. */
@@ -83,350 +87,12 @@ public class AutoConnectControllerUnitTest {
         @Override public void cancel(Runnable task) { pending.remove(task); }
 
         boolean hasPending() { return !pending.isEmpty(); }
-        Runnable last() { return pending.get(pending.size() - 1); }
 
         void runPending() {
             java.util.List<Runnable> tasks = new java.util.ArrayList<>(pending);
             pending.clear();
             for (Runnable task : tasks) task.run();
         }
-    }
-
-    private FakeScheduler scheduler;
-    private AutoConnectPreferences preferences;
-    private FakeHost host;
-    private AutoConnectController controller;
-
-    @Before
-    public void setUp() {
-        preferences = new AutoConnectPreferences(new MemoryPrefs());
-        host = new FakeHost();
-        // The Wi-Fi info provider is only consulted for Wi-Fi with trusted networks.
-        scheduler = new FakeScheduler();
-        controller = new AutoConnectController(preferences, null, host, scheduler);
-        host.controller = controller;
-    }
-
-    @Test
-    public void allTriggersOffNetworkEventDoesNotDisconnect() {
-        host.running = true;
-        host.connected = true;
-
-        controller.onNetworkLost(Constants.NetworkType.MOBILE);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-
-        assertEquals(0, host.disconnects);
-        assertTrue(host.running);
-    }
-
-    @Test
-    public void manualConnectOnUnarmedNetworkTypeDoesNotDisconnect() {
-        preferences.setWifiTriggerEnabled(true);
-        host.running = true;
-        host.connected = true;
-
-        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-        controller.reevaluateNow();
-
-        assertEquals(0, host.disconnects);
-        assertEquals(0, host.connects);
-    }
-
-    @Test
-    public void autoStartedConnectionDisconnectsWhenNetworkLeavesTrigger() {
-        preferences.setMobileTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-        controller.reevaluateNow();
-        assertEquals(1, host.connects);
-        assertTrue(controller.ownsConnection());
-
-        controller.onNetworkLost(Constants.NetworkType.MOBILE);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-
-        assertEquals(1, host.disconnects);
-        assertFalse(controller.ownsConnection());
-    }
-
-    @Test
-    public void autoStartedConnectionIsNotDisconnectedWhileStillConnecting() {
-        preferences.setMobileTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-        controller.reevaluateNow();
-        host.connected = false; // connecting or in the login flow
-
-        controller.onNetworkLost(Constants.NetworkType.MOBILE);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-
-        assertEquals(0, host.disconnects);
-    }
-
-    @Test
-    public void clearedOwnershipPreventsDisconnect() {
-        preferences.setMobileTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-        controller.reevaluateNow();
-
-        controller.onUserStart(); // user connected manually
-        controller.onNetworkLost(Constants.NetworkType.MOBILE);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-
-        assertEquals(0, host.disconnects);
-    }
-
-    @Test
-    public void disconnectDeferredWhileConnectingIsRetriedWhenEngineConnects() {
-        preferences.setMobileTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-        controller.reevaluateNow();
-        host.connected = false; // still connecting
-        controller.onNetworkLost(Constants.NetworkType.MOBILE);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-        assertEquals(0, host.disconnects);
-
-        host.connected = true;
-        controller.onEngineConnected();
-        scheduler.runPending();
-
-        assertEquals(1, host.disconnects);
-    }
-
-    @Test
-    public void retryAfterConnectDoesNotDisconnectManualConnection() {
-        preferences.setMobileTriggerEnabled(true);
-        host.running = true;
-        host.connected = true;
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-
-        controller.onEngineConnected();
-        scheduler.runPending();
-
-        assertEquals(0, host.disconnects);
-    }
-
-    @Test
-    public void disposeCancelsPendingEvaluationAndIgnoresLaterCallbacks() {
-        preferences.setMobileTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-        assertTrue(scheduler.hasPending());
-
-        controller.dispose();
-        assertFalse(scheduler.hasPending());
-
-        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-        controller.onEngineConnected();
-        controller.onSettingsChanged();
-        controller.reevaluateNow();
-        assertFalse(scheduler.hasPending());
-        assertEquals(0, host.connects);
-        assertEquals(0, host.disconnects);
-    }
-
-    @Test
-    public void transportValidationUpdatesValidatedTypes() {
-        preferences.setWifiTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-        controller.onTransportValidated(Constants.NetworkType.MOBILE, true);
-        controller.reevaluateNow();
-        // Only mobile is validated, so Wi-Fi (the trigger) is not the active type.
-        assertEquals(0, host.connects);
-
-        controller.onTransportValidated(Constants.NetworkType.WIFI, true);
-        controller.reevaluateNow();
-        assertEquals(1, host.connects);
-    }
-
-    private void startAutoSession() {
-        preferences.setMobileTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-        controller.reevaluateNow();
-        assertEquals(1, host.connects);
-    }
-
-    @Test
-    public void manualStopDuringRetryWindowDoesNotReconnect() {
-        startAutoSession();
-        controller.onEngineConnected();
-        Runnable retry = scheduler.last();
-
-        // The user stops the VPN before the retry fires.
-        controller.onUserStop();
-        host.running = false;
-        host.connected = false;
-        assertFalse(scheduler.hasPending());
-
-        // Even if the retry still ran, it is stale and must not act.
-        retry.run();
-        assertEquals(1, host.connects);
-        assertEquals(0, host.disconnects);
-    }
-
-    @Test
-    public void retryFromAnEndedSessionDoesNothing() {
-        startAutoSession();
-        controller.onEngineConnected();
-        Runnable retry = scheduler.last();
-
-        host.running = false;
-        host.connected = false;
-        controller.onEngineStopped();
-        retry.run();
-
-        assertEquals(1, host.connects);
-        assertEquals(0, host.disconnects);
-    }
-
-    private void sameNetworkEvents() {
-        controller.onDefaultNetworkTypeChanged(Constants.NetworkType.MOBILE, 1);
-        controller.onTransportValidated(Constants.NetworkType.MOBILE, false);
-        controller.onTransportValidated(Constants.NetworkType.MOBILE, true);
-        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-        controller.onInternetAvailabilityChanged(true);
-        scheduler.runPending();
-        controller.reevaluateNow();
-    }
-
-    private void manualDisconnect() {
-        controller.onUserStop(); // what VPNService's stopEngine() does before stopping
-        host.running = false;
-        host.connected = false;
-        controller.onEngineStopped();
-    }
-
-    @Test
-    public void manualDisconnectStaysDisconnectedThroughEngineStopAndSameNetworkEvents() {
-        startAutoSession();
-
-        manualDisconnect();
-        sameNetworkEvents();
-        sameNetworkEvents();
-
-        assertEquals(1, host.connects);
-    }
-
-    @Test
-    public void switchingNetworkEndsThePauseAndConnects() {
-        startAutoSession();
-        manualDisconnect();
-        sameNetworkEvents();
-        assertEquals(1, host.connects);
-
-        preferences.setEthernetTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.ETHERNET);
-        controller.onTransportValidated(Constants.NetworkType.ETHERNET, true);
-        controller.reevaluateNow();
-
-        assertEquals(2, host.connects);
-    }
-
-    @Test
-    public void wifiSsidChangeEndsThePauseButFlapsAndApRoamingDoNot() {
-        FakeWifi wifi = new FakeWifi();
-        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
-        controller = new AutoConnectController(preferences, wifi, host, scheduler);
-        host.controller = controller;
-        preferences.setWifiTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-        assertEquals(1, host.connects);
-
-        manualDisconnect();
-        controller.onTransportValidated(Constants.NetworkType.WIFI, false);
-        controller.onTransportValidated(Constants.NetworkType.WIFI, true);
-        controller.reevaluateNow();
-        assertEquals(1, host.connects);
-
-        // Roaming to another access point of the same SSID keeps the pause.
-        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:02");
-        controller.reevaluateNow();
-        assertEquals(1, host.connects);
-
-        // A different SSID is a different network.
-        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Office", "AA:BB:CC:DD:EE:03");
-        controller.reevaluateNow();
-        assertEquals(2, host.connects);
-    }
-
-    @Test
-    public void bssidIsUsedOnlyWhenSsidIsUnknown() {
-        FakeWifi wifi = new FakeWifi();
-        wifi.snapshot = new WifiInfoProvider.WifiSnapshot(null, "AA:BB:CC:DD:EE:01");
-        controller = new AutoConnectController(preferences, wifi, host, scheduler);
-        host.controller = controller;
-        preferences.setWifiTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-        assertEquals(1, host.connects);
-
-        manualDisconnect();
-        controller.reevaluateNow();
-        assertEquals(1, host.connects);
-
-        wifi.snapshot = new WifiInfoProvider.WifiSnapshot(null, "AA:BB:CC:DD:EE:02");
-        controller.reevaluateNow();
-        assertEquals(2, host.connects);
-    }
-
-    @Test
-    public void manualConnectEndsThePause() {
-        startAutoSession();
-        manualDisconnect();
-
-        controller.onUserStart();
-        host.running = true;
-        host.connected = true;
-        // The engine later stops on its own (not by the user).
-        host.running = false;
-        host.connected = false;
-        controller.onEngineStopped();
-        controller.reevaluateNow();
-
-        assertEquals(2, host.connects);
-    }
-
-    @Test
-    public void changingATriggerSettingEndsThePause() {
-        startAutoSession();
-        manualDisconnect();
-        sameNetworkEvents();
-        assertEquals(1, host.connects);
-
-        controller.onSettingsChanged();
-
-        assertEquals(2, host.connects);
-    }
-
-    @Test
-    public void autoConnectInitiatedDisconnectDoesNotPause() {
-        startAutoSession();
-
-        // Moving to a network with no trigger: auto-connect disconnects.
-        controller.onNetworkLost(Constants.NetworkType.MOBILE);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-        assertEquals(1, host.disconnects);
-
-        // Back on the armed network it connects again, because that disconnect was not the user's.
-        controller.onNetworkLost(Constants.NetworkType.WIFI);
-        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-        controller.reevaluateNow();
-        assertEquals(2, host.connects);
-    }
-
-    @Test
-    public void stoppingWhileNotRunningDoesNotPause() {
-        preferences.setMobileTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.MOBILE);
-
-        controller.onUserStop(); // nothing was running
-
-        controller.reevaluateNow();
-        assertEquals(1, host.connects);
     }
 
     private static class FakeWifi extends WifiInfoProvider {
@@ -436,238 +102,6 @@ public class AutoConnectControllerUnitTest {
         public WifiSnapshot currentWifi() {
             return snapshot;
         }
-    }
-
-    @Test
-    public void autoStartedSessionKeepsOwnershipThroughItsOwnConnect() {
-        startAutoSession(); // requestConnect goes through onUserStart, as VPNService.runEngine does
-
-        assertTrue(controller.ownsConnection());
-    }
-
-    @Test
-    public void checkBeforeStatusConnectedWaitsThenDisconnectsWhenItFlips() {
-        startAutoSession();
-        host.connected = false; // connecting
-        // The network stops matching while connecting; the evaluation is skipped.
-        controller.onNetworkLost(Constants.NetworkType.MOBILE);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-        assertEquals(0, host.disconnects);
-
-        // The connected callback arrives, but the status still reads connecting.
-        controller.onEngineConnected();
-        scheduler.runPending();
-        assertEquals(0, host.disconnects);
-        assertTrue(scheduler.hasPending());
-
-        host.connected = true; // the status flips
-        scheduler.runPending();
-
-        assertEquals(1, host.disconnects);
-    }
-
-    @Test
-    public void statusWatchGivesUpAfterThirtyChecks() {
-        startAutoSession();
-        host.connected = false;
-
-        for (int i = 0; i < 40 && scheduler.hasPending(); i++) {
-            scheduler.runPending();
-        }
-
-        assertFalse(scheduler.hasPending());
-        assertEquals(0, host.disconnects);
-    }
-
-    @Test
-    public void joiningANonMatchingNetworkWhileConnectingDisconnectsOnceConnected() {
-        // Stands in for joining a trusted Wi-Fi: the network stops matching any armed trigger.
-        startAutoSession();
-        host.connected = false;
-        controller.onNetworkLost(Constants.NetworkType.MOBILE);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-        assertEquals(0, host.disconnects);
-
-        host.connected = true;
-        controller.onEngineConnected();
-        scheduler.runPending();
-
-        assertEquals(1, host.disconnects);
-    }
-
-    @Test
-    public void lastTriggerDisabledWhileConnectingNeverDisconnectsAndReleasesOwnership() {
-        startAutoSession();
-        host.connected = false;
-        preferences.setMobileTriggerEnabled(false);
-
-        controller.onSettingsChanged();
-        assertFalse(controller.ownsConnection());
-
-        host.connected = true;
-        controller.onEngineConnected();
-        scheduler.runPending();
-        assertEquals(0, host.disconnects);
-    }
-
-    @Test
-    public void triggerChangeWhileConnectedNeverDisconnectsAndReleasesOwnership() {
-        startAutoSession();
-        preferences.setMobileTriggerEnabled(false);
-        preferences.setWifiTriggerEnabled(true); // another trigger stays armed, but not for this network
-
-        controller.onSettingsChanged();
-
-        assertEquals(0, host.disconnects);
-        assertFalse(controller.ownsConnection());
-    }
-
-    @Test
-    public void settingsChangeThatStillMatchesKeepsOwnership() {
-        startAutoSession();
-        preferences.setWifiTriggerEnabled(true); // mobile stays armed
-
-        controller.onSettingsChanged();
-
-        assertEquals(0, host.disconnects);
-        assertTrue(controller.ownsConnection());
-    }
-
-    @Test
-    public void afterReleaseMovingToANonMatchingNetworkDoesNotDisconnect() {
-        startAutoSession();
-        preferences.setMobileTriggerEnabled(false);
-        preferences.setWifiTriggerEnabled(true);
-        controller.onSettingsChanged(); // released
-
-        controller.onNetworkLost(Constants.NetworkType.MOBILE);
-        controller.onNetworkAvailable(Constants.NetworkType.ETHERNET); // no trigger for it
-        controller.reevaluateNow();
-        controller.onNetworkLost(Constants.NetworkType.ETHERNET);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-
-        assertEquals(0, host.disconnects);
-    }
-
-    @Test
-    public void settingsChangeWithNoInternetAndDisconnectOnNoNetworkDoesNotDisconnect() {
-        startAutoSession();
-        preferences.setDisconnectOnNoNetworkEnabled(true);
-        controller.onInternetAvailabilityChanged(false);
-
-        controller.onSettingsChanged();
-
-        assertEquals(0, host.disconnects);
-    }
-
-    @Test
-    public void monitoringResyncWhileConnectingKeepsOwnershipAndDisconnectsOnceConnected() {
-        startAutoSession();
-        host.connected = false; // connecting
-        // The network stops matching, then the resync intent from the connect arrives.
-        controller.onNetworkLost(Constants.NetworkType.MOBILE);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-
-        controller.onMonitoringResync();
-        assertTrue(controller.ownsConnection());
-        assertEquals(0, host.disconnects);
-
-        host.connected = true;
-        controller.onEngineConnected();
-        scheduler.runPending();
-
-        assertEquals(1, host.disconnects);
-    }
-
-    @Test
-    public void userPreferenceEditStillReleasesOwnershipWhereAResyncDoesNot() {
-        startAutoSession();
-        preferences.setMobileTriggerEnabled(false);
-        preferences.setWifiTriggerEnabled(true); // armed, but not for this network
-        host.connected = false; // still connecting: the guard keeps the session
-
-        controller.onMonitoringResync();
-        assertTrue(controller.ownsConnection());
-        assertEquals(0, host.disconnects);
-
-        host.connected = true;
-        controller.onSettingsChanged();
-        assertFalse(controller.ownsConnection());
-        assertEquals(0, host.disconnects);
-    }
-
-    @Test
-    public void resyncOnAConnectedNonMatchingOwnedSessionDisconnectsAndTheAutoDisconnectReleasesOwnership() {
-        startAutoSession();
-        preferences.setMobileTriggerEnabled(false);
-        preferences.setWifiTriggerEnabled(true); // armed, but not for this network
-        assertTrue(host.connected);
-
-        controller.onMonitoringResync();
-
-        assertEquals(1, host.disconnects);
-        assertFalse(controller.ownsConnection());
-    }
-
-    @Test
-    public void monitoringResyncDoesNotEndTheManualDisconnectPause() {
-        startAutoSession();
-        manualDisconnect();
-
-        controller.onMonitoringResync();
-
-        assertEquals(1, host.connects);
-    }
-
-    @Test
-    public void readableSsidThenUnreadableKeepsThePause() {
-        FakeWifi wifi = new FakeWifi();
-        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
-        controller = new AutoConnectController(preferences, wifi, host, scheduler);
-        host.controller = controller;
-        preferences.setWifiTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-        manualDisconnect();
-
-        wifi.snapshot = null; // location access lost: SSID and BSSID are masked
-        controller.reevaluateNow();
-        assertEquals(1, host.connects);
-
-        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
-        controller.reevaluateNow();
-        assertEquals(1, host.connects);
-    }
-
-    @Test
-    public void unreadableThenReadableSsidKeepsThePause() {
-        FakeWifi wifi = new FakeWifi();
-        wifi.snapshot = null;
-        controller = new AutoConnectController(preferences, wifi, host, scheduler);
-        host.controller = controller;
-        preferences.setWifiTriggerEnabled(true);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-        manualDisconnect();
-
-        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
-        controller.reevaluateNow();
-
-        assertEquals(1, host.connects);
-    }
-
-    @Test
-    public void isDifferentNetworkOnlyForTransportChangeOrDifferentReadableIdentity() {
-        assertTrue(AutoConnectController.isDifferentNetwork("type:2", "WIFI:ssid:Cafe"));
-        assertTrue(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "type:2"));
-        assertTrue(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:ssid:Office"));
-        assertFalse(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:ssid:Cafe"));
-        assertFalse(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:unknown"));
-        assertFalse(AutoConnectController.isDifferentNetwork("WIFI:unknown", "WIFI:ssid:Cafe"));
-        assertFalse(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:bssid:AA"));
     }
 
     /** Preferences with a fixed trusted list (the stub SharedPreferences cannot hold one). */
@@ -680,84 +114,348 @@ public class AutoConnectControllerUnitTest {
         }
     }
 
-    private FakeWifi useWifi(AutoConnectPreferences prefs) {
-        FakeWifi wifi = new FakeWifi();
+    private static final int MOBILE = Constants.NetworkType.MOBILE;
+    private static final int WIFI = Constants.NetworkType.WIFI;
+    private static final int ETHERNET = Constants.NetworkType.ETHERNET;
+
+    private FakeScheduler scheduler;
+    private AutoConnectPreferences preferences;
+    private FakeHost host;
+    private FakeWifi wifi;
+    private AutoConnectController controller;
+
+    @Before
+    public void setUp() {
+        build(new AutoConnectPreferences(new MemoryPrefs()));
+    }
+
+    private void build(AutoConnectPreferences prefs) {
         preferences = prefs;
+        host = new FakeHost();
+        scheduler = new FakeScheduler();
+        wifi = new FakeWifi();
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Home", "AA:BB:CC:DD:EE:01");
         controller = new AutoConnectController(preferences, wifi, host, scheduler);
         host.controller = controller;
-        return wifi;
     }
 
-    @Test
-    public void resyncDuringNoNetworkGraceKeepsThePendingDisconnect() {
-        startAutoSession();
-        preferences.setDisconnectOnNoNetworkEnabled(true);
-        controller.onInternetAvailabilityChanged(false); // queues the 8 s grace evaluation
-
-        controller.onMonitoringResync();
-        assertEquals(0, host.disconnects); // grace window respected
-        assertTrue(scheduler.hasPending());
-        assertTrue(controller.ownsConnection());
-
+    /** The device moves to a single validated network of this type; the debounce runs. */
+    private void moveTo(int type) {
+        controller.onNetworkLost(MOBILE);
+        controller.onNetworkLost(WIFI);
+        controller.onNetworkLost(ETHERNET);
+        controller.onNetworkAvailable(type);
+        controller.onTransportValidated(type, true);
         scheduler.runPending();
-        assertEquals(1, host.disconnects);
+    }
+
+    /** Same network, with the validation flap and re-announcement real devices produce. */
+    private void sameNetworkEvents(int type) {
+        controller.onDefaultNetworkTypeChanged(type, 1);
+        controller.onTransportValidated(type, false);
+        controller.onTransportValidated(type, true);
+        controller.onNetworkAvailable(type);
+        controller.onInternetAvailabilityChanged(true);
+        scheduler.runPending();
+    }
+
+    /** Runs what the last connect queued (the post-connect watch) while the network still matches. */
+    private void settle() {
+        scheduler.runPending();
+    }
+
+    private void manualConnect() {
+        controller.onUserStart(); // what VPNService's runEngine() does before starting
+        host.running = true;
+        host.connected = true;
+    }
+
+    private void manualDisconnect() {
+        controller.onUserStop(); // what VPNService's stopEngine() does before stopping
+        host.running = false;
+        host.connected = false;
+        controller.onEngineStopped();
     }
 
     @Test
-    public void resyncDuringDebounceKeepsThePendingDisconnect() {
-        startAutoSession();
-        controller.onNetworkLost(Constants.NetworkType.MOBILE);
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI); // wifi trigger is off: queued debounce
+    public void noTriggerArmedNeverConnectsOrDisconnects() {
+        moveTo(MOBILE);
+        assertEquals(0, host.connects);
 
+        manualConnect();
+        moveTo(WIFI);
+        controller.onResume();
         controller.onMonitoringResync();
+        controller.onSettingsChanged();
+
+        assertEquals(0, host.connects);
         assertEquals(0, host.disconnects);
-        assertTrue(scheduler.hasPending());
-
-        scheduler.runPending();
-        assertEquals(1, host.disconnects);
+        assertTrue(host.running);
     }
 
     @Test
-    public void locationGrantMakingATrustedSsidReadableDisconnectsAnOwnedConnectedSession() {
-        FakeWifi wifi = useWifi(new TrustedPrefs(new MemoryPrefs()));
-        preferences.setWifiTriggerEnabled(true);
-        wifi.snapshot = null; // location denied: SSID unreadable, so not recognised as trusted
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
+    public void matchingNetworkConnects() {
+        preferences.setMobileTriggerEnabled(true);
+        moveTo(MOBILE);
         assertEquals(1, host.connects);
-        assertTrue(controller.ownsConnection());
+        assertFalse(AutoConnectStatus.isPaused()); // an auto connect is not a manual override
+    }
 
-        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01"); // permission granted
-        controller.onMonitoringResync();
+    @Test
+    public void manualDisconnectHoldsThroughSameNetworkEvents() {
+        preferences.setMobileTriggerEnabled(true);
+        moveTo(MOBILE);
+        manualDisconnect();
+        assertTrue(AutoConnectStatus.isPaused());
+
+        sameNetworkEvents(MOBILE);
+        sameNetworkEvents(MOBILE);
+        controller.reevaluateNow();
+
+        assertEquals(1, host.connects);
+        assertTrue(AutoConnectStatus.isPaused());
+    }
+
+    @Test
+    public void manualConnectOnNonMatchingNetworkHoldsUntilTheNetworkChangesThenDisconnects() {
+        preferences.setWifiTriggerEnabled(true);
+        moveTo(MOBILE); // armed, but not for this network
+        manualConnect();
+
+        sameNetworkEvents(MOBILE);
+        controller.reevaluateNow();
+        assertEquals(0, host.disconnects);
+
+        moveTo(ETHERNET); // a real change, still not matching
+        assertEquals(1, host.disconnects);
+        assertFalse(host.running);
+    }
+
+    @Test
+    public void networkChangeToAMatchingNetworkConnectsAfterAManualDisconnect() {
+        preferences.setMobileTriggerEnabled(true);
+        preferences.setWifiTriggerEnabled(true);
+        moveTo(MOBILE);
+        manualDisconnect();
+
+        moveTo(WIFI);
+
+        assertEquals(2, host.connects);
+        assertFalse(AutoConnectStatus.isPaused());
+    }
+
+    @Test
+    public void autoDisconnectIsNotAManualOverrideSoTheNextMatchingNetworkReconnects() {
+        preferences.setMobileTriggerEnabled(true);
+        moveTo(MOBILE);
+        moveTo(WIFI); // no longer matches: the auto-connect disconnect
+        assertEquals(1, host.disconnects);
+        assertFalse(AutoConnectStatus.isPaused());
+
+        moveTo(MOBILE);
+        assertEquals(2, host.connects);
+    }
+
+    @Test
+    public void trustedWifiDisconnectsAnySession() {
+        build(new TrustedPrefs(new MemoryPrefs()));
+        preferences.setWifiTriggerEnabled(true);
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:02");
+        moveTo(MOBILE);
+        manualConnect(); // started by the user, not by auto-connect
+
+        moveTo(WIFI); // trusted Wi-Fi
 
         assertEquals(1, host.disconnects);
     }
 
     @Test
-    public void resyncWithNothingChangedKeepsOwnershipAndPause() {
-        startAutoSession();
-        controller.onMonitoringResync();
-        assertTrue(controller.ownsConnection());
+    public void settingsEditConnectsButNeverDisconnects() {
+        preferences.setWifiTriggerEnabled(true);
+        moveTo(MOBILE);
+        manualConnect(); // non-matching network, session running
+        controller.onSettingsChanged();
         assertEquals(0, host.disconnects);
+        assertFalse(AutoConnectStatus.isPaused()); // the edit ended the override
 
         manualDisconnect();
-        controller.onMonitoringResync();
-        controller.onMonitoringResync();
-        assertEquals(1, host.connects); // pause still holds
+        preferences.setMobileTriggerEnabled(true); // the network now qualifies
+        controller.onSettingsChanged();
+        assertEquals(1, host.connects);
     }
 
     @Test
-    public void unknownBaselineBecomesFirstReadableIdentityThenDifferentOneClearsThePause() {
-        FakeWifi wifi = useWifi(new AutoConnectPreferences(new MemoryPrefs()));
+    public void resumeAppliesTheRulesInFull() {
+        preferences.setMobileTriggerEnabled(true);
+        moveTo(MOBILE);
+        manualDisconnect();
+        controller.onResume();
+        assertEquals(2, host.connects);
+        assertFalse(AutoConnectStatus.isPaused());
+
+        preferences.setMobileTriggerEnabled(false);
+        preferences.setWifiTriggerEnabled(true);
+        host.running = true;
+        host.connected = true;
+        controller.onResume();
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void aSessionStillConnectingIsNotDisconnectedUntilItIsConnected() {
+        preferences.setMobileTriggerEnabled(true);
+        host.connectedOnStart = false;
+        moveTo(MOBILE); // connect requested, engine still connecting
+        assertTrue(host.running);
+
+        preferences.setMobileTriggerEnabled(false);
+        preferences.setWifiTriggerEnabled(true);
+        moveTo(ETHERNET); // matches nothing now
+        assertEquals(0, host.disconnects); // still connecting
+
+        host.connected = true;
+        controller.onEngineConnected();
+        scheduler.runPending();
+        assertEquals(1, host.disconnects); // once connected the rules apply
+    }
+
+    @Test
+    public void apRoamingWithinTheSameSsidKeepsTheOverride() {
+        preferences.setWifiTriggerEnabled(true);
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Home", "AA:BB:CC:DD:EE:01");
+        moveTo(WIFI);
+        manualDisconnect();
+
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Home", "AA:BB:CC:DD:EE:02");
+        sameNetworkEvents(WIFI);
+
+        assertEquals(1, host.connects);
+        assertTrue(AutoConnectStatus.isPaused());
+    }
+
+    @Test
+    public void monitoringResyncKeepsTheOverride() {
+        preferences.setMobileTriggerEnabled(true);
+        moveTo(MOBILE);
+        manualDisconnect();
+
+        controller.onMonitoringResync();
+        controller.onMonitoringResync();
+
+        assertEquals(1, host.connects);
+        assertTrue(AutoConnectStatus.isPaused());
+    }
+
+    @Test
+    public void monitoringResyncAppliesTheRulesInFull() {
+        preferences.setMobileTriggerEnabled(true);
+        moveTo(MOBILE);
+        // The network stopped matching without an evaluation having run yet (e.g. permission change).
+        preferences.setMobileTriggerEnabled(false);
+        preferences.setWifiTriggerEnabled(true);
+
+        controller.onMonitoringResync();
+
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void resyncDuringNoNetworkGraceLeavesTheDisconnectToTheQueuedEvaluation() {
+        preferences.setMobileTriggerEnabled(true);
+        preferences.setDisconnectOnNoNetworkEnabled(true);
+        moveTo(MOBILE);
+        settle();
+        controller.onInternetAvailabilityChanged(false); // queues the grace evaluation
+
+        controller.onMonitoringResync();
+        assertEquals(0, host.disconnects);
+        assertTrue(scheduler.hasPending());
+
+        scheduler.runPending();
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void resyncDuringDebounceLeavesTheDisconnectToTheQueuedEvaluation() {
+        preferences.setMobileTriggerEnabled(true);
+        moveTo(MOBILE);
+        settle();
+        controller.onNetworkLost(MOBILE);
+        controller.onNetworkAvailable(WIFI); // queued debounce, wifi is not armed
+
+        controller.onMonitoringResync();
+        assertEquals(0, host.disconnects);
+
+        scheduler.runPending();
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void locationGrantMakingATrustedSsidReadableDisconnectsViaResync() {
+        build(new TrustedPrefs(new MemoryPrefs()));
+        preferences.setWifiTriggerEnabled(true);
+        wifi.snapshot = null; // location denied: not recognised as trusted
+        moveTo(WIFI);
+        assertEquals(1, host.connects);
+
+        wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
+        controller.onMonitoringResync();
+
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void processRestartAppliesTheRulesWithNoOverride() {
+        preferences.setWifiTriggerEnabled(true);
+        moveTo(MOBILE);
+        manualConnect(); // override held by the old process
+        AutoConnectController restarted = new AutoConnectController(preferences, wifi, host, scheduler);
+        host.controller = restarted;
+
+        restarted.onNetworkAvailable(MOBILE);
+        restarted.onTransportValidated(MOBILE, true);
+        restarted.reevaluateNow();
+
+        assertEquals(1, host.disconnects);
+    }
+
+    @Test
+    public void manualDisconnectOfAStoppedEngineSetsNoOverride() {
+        preferences.setMobileTriggerEnabled(true);
+        host.running = false;
+        controller.onUserStop();
+        assertFalse(AutoConnectStatus.isPaused());
+    }
+
+    @Test
+    public void missingVpnConsentNotifiesInsteadOfConnecting() {
+        preferences.setMobileTriggerEnabled(true);
+        host.consent = false;
+        moveTo(MOBILE);
+        assertEquals(0, host.connects);
+        assertEquals(1, host.consentNotices);
+    }
+
+    @Test
+    public void disposedControllerDoesNothing() {
+        preferences.setMobileTriggerEnabled(true);
+        controller.dispose();
+        moveTo(MOBILE);
+        controller.onSettingsChanged();
+        controller.onResume();
+        assertEquals(0, host.connects);
+    }
+
+    @Test
+    public void unknownBaselineBecomesTheFirstReadableIdentityThenADifferentOneClearsTheOverride() {
         preferences.setWifiTriggerEnabled(true);
         wifi.snapshot = null;
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
-        manualDisconnect(); // paused on an unreadable identity
+        moveTo(WIFI);
+        manualDisconnect(); // override on an unreadable identity
 
         wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
         controller.reevaluateNow();
-        assertEquals(1, host.connects); // kept, "Cafe" is now the baseline
+        assertEquals(1, host.connects); // kept, "Cafe" is the baseline
 
         wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Office", "AA:BB:CC:DD:EE:02");
         controller.reevaluateNow();
@@ -766,23 +464,32 @@ public class AutoConnectControllerUnitTest {
 
     @Test
     public void knownBaselineSurvivesTheIdentityBecomingUnreadable() {
-        FakeWifi wifi = useWifi(new AutoConnectPreferences(new MemoryPrefs()));
         preferences.setWifiTriggerEnabled(true);
         wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
-        controller.onNetworkAvailable(Constants.NetworkType.WIFI);
-        controller.reevaluateNow();
+        moveTo(WIFI);
         manualDisconnect();
 
         wifi.snapshot = null;
         controller.reevaluateNow();
-        assertEquals(1, host.connects); // kept
+        assertEquals(1, host.connects);
 
         wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Cafe", "AA:BB:CC:DD:EE:01");
         controller.reevaluateNow();
-        assertEquals(1, host.connects); // baseline unchanged, still kept
+        assertEquals(1, host.connects);
 
         wifi.snapshot = new WifiInfoProvider.WifiSnapshot("Office", "AA:BB:CC:DD:EE:02");
         controller.reevaluateNow();
-        assertEquals(2, host.connects); // a different readable SSID clears it
+        assertEquals(2, host.connects);
+    }
+
+    @Test
+    public void isDifferentNetworkOnlyForTransportChangeOrDifferentReadableIdentity() {
+        assertTrue(AutoConnectController.isDifferentNetwork("type:2", "WIFI:ssid:Cafe"));
+        assertTrue(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "type:2"));
+        assertTrue(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:ssid:Office"));
+        assertFalse(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:ssid:Cafe"));
+        assertFalse(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:unknown"));
+        assertFalse(AutoConnectController.isDifferentNetwork("WIFI:unknown", "WIFI:ssid:Cafe"));
+        assertFalse(AutoConnectController.isDifferentNetwork("WIFI:ssid:Cafe", "WIFI:bssid:AA"));
     }
 }
