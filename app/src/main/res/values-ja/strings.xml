@@ -19,6 +19,9 @@
     <string name="auto_connect_disconnect_on_no_network">ネットワークがない場合に切断</string>
     <string name="auto_connect_status_active">有効</string>
     <string name="auto_connect_status_inactive">無効</string>
+    <string name="auto_connect_state_paused">ネットワークが変わるまで一時停止中</string>
+    <string name="auto_connect_state_off">オフ</string>
+    <string name="auto_connect_resume">再開</string>
     <string name="auto_connect_trusted_networks_description">「Wi-Fi接続時に接続」が有効な場合、これらのWi-FiネットワークではVPNが自動接続しません。空欄のままにすると、どのWi-Fiネットワークでも自動接続します。</string>
     <string name="auto_connect_trusted_networks_empty">信頼できるネットワークはまだ追加されていません。「Wi-Fi接続時に接続」が有効な場合、追加するまでは、どのWi-Fiネットワークでも自動接続します。</string>
     <string name="auto_connect_add_network">ネットワークを追加</string>

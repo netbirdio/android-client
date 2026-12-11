@@ -4,6 +4,8 @@
     <string name="fg_notification_connecting">Подключение…</string>
     <string name="fg_notification_disconnected">Отключено</string>
     <string name="fg_notification_monitoring">Отключено, ожидание изменений сети</string>
+    <string name="fg_notification_paused">Автоподключение приостановлено до смены сети</string>
+    <string name="fg_notification_resume">Возобновить</string>
     <string name="fg_notification_no_network">Сеть недоступна</string>
     <string name="fg_notification_needs_login">Требуется вход</string>
     <string name="fg_notification_error">Ошибка</string>

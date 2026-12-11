@@ -4,6 +4,8 @@
     <string name="fg_notification_connecting">接続中…</string>
     <string name="fg_notification_disconnected">未接続</string>
     <string name="fg_notification_monitoring">未接続、ネットワークの変化を待機中</string>
+    <string name="fg_notification_paused">ネットワークが変わるまで自動接続を一時停止中</string>
+    <string name="fg_notification_resume">再開</string>
     <string name="fg_notification_no_network">ネットワークがありません</string>
     <string name="fg_notification_needs_login">ログインが必要</string>
     <string name="fg_notification_error">エラー</string>

@@ -4,6 +4,8 @@
     <string name="fg_notification_connecting">Connessione…</string>
     <string name="fg_notification_disconnected">Disconnesso</string>
     <string name="fg_notification_monitoring">Disconnesso, in attesa di un cambio di rete</string>
+    <string name="fg_notification_paused">Connessione automatica in pausa fino al cambio di rete</string>
+    <string name="fg_notification_resume">Riprendi</string>
     <string name="fg_notification_no_network">Nessuna rete disponibile</string>
     <string name="fg_notification_needs_login">Accesso richiesto</string>
     <string name="fg_notification_error">Errore</string>

@@ -4,6 +4,8 @@
     <string name="fg_notification_connecting">Wird verbunden…</string>
     <string name="fg_notification_disconnected">Nicht verbunden</string>
     <string name="fg_notification_monitoring">Nicht verbunden, warte auf Netzwerkänderungen</string>
+    <string name="fg_notification_paused">Automatische Verbindung pausiert, bis sich das Netzwerk ändert</string>
+    <string name="fg_notification_resume">Fortsetzen</string>
     <string name="fg_notification_no_network">Kein Netzwerk verfügbar</string>
     <string name="fg_notification_needs_login">Anmeldung erforderlich</string>
     <string name="fg_notification_error">Fehler</string>

@@ -30,6 +30,7 @@ import io.netbird.client.R;
 import io.netbird.client.databinding.FragmentAutoConnectBinding;
 import io.netbird.client.tool.autoconnect.AutoConnectArmer;
 import io.netbird.client.tool.autoconnect.AutoConnectPreferences;
+import io.netbird.client.tool.autoconnect.AutoConnectStatus;
 import io.netbird.client.ui.PermissionRequestState;
 
 /**
@@ -42,6 +43,11 @@ public class AutoConnectFragment extends Fragment {
     // Notification state (0 off, 1 on) at the last check; null until the first, so opening the
     // screen never resyncs by itself. Catches a change made in system settings while away.
     private Integer lastNotificationState = null;
+    private final AutoConnectStatus.Listener statusListener = () -> {
+        if (binding != null) {
+            binding.getRoot().post(this::updateStatus);
+        }
+    };
 
     private final ActivityResultLauncher<String> requestNotificationPermission =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
@@ -97,6 +103,8 @@ public class AutoConnectFragment extends Fragment {
         configureRow(binding.layoutDisconnectOnNoNetwork, binding.switchDisconnectOnNoNetwork,
                 preferences.isDisconnectOnNoNetworkEnabled(), preferences::setDisconnectOnNoNetworkEnabled);
 
+        binding.btnAutoConnectResume.setOnClickListener(v -> AutoConnectArmer.resume(requireContext()));
+
         binding.btnBannerIgnoreBatteryOptimizations.setOnClickListener(v -> {
             Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
             intent.setData(Uri.parse("package:" + requireContext().getPackageName()));
@@ -130,6 +138,7 @@ public class AutoConnectFragment extends Fragment {
         if (binding != null && preferences != null) {
             binding.switchConnectOnWifi.setChecked(preferences.isWifiTriggerEnabled());
             updatePermissionBanners();
+            AutoConnectStatus.addListener(statusListener);
             int state = notificationState();
             boolean changed = AutoConnectArmer.stateChanged(lastNotificationState, state);
             lastNotificationState = state;
@@ -139,6 +148,30 @@ public class AutoConnectFragment extends Fragment {
                 AutoConnectArmer.resync(requireContext());
             }
         }
+    }
+
+    /**
+     * Stops listening for status changes while the screen is not showing.
+     */
+    @Override
+    public void onPause() {
+        super.onPause();
+        AutoConnectStatus.removeListener(statusListener);
+    }
+
+    /**
+     * Shows Off when no trigger is armed, Paused (with Resume) while a manual override holds
+     * auto-connect off, otherwise Active.
+     */
+    private void updateStatus() {
+        if (binding == null || preferences == null) {
+            return;
+        }
+        boolean armed = preferences.isAnyTriggerArmed();
+        boolean paused = armed && AutoConnectStatus.isPaused();
+        binding.autoConnectStateText.setText(!armed ? R.string.auto_connect_state_off
+                : paused ? R.string.auto_connect_state_paused : R.string.auto_connect_status_active);
+        binding.btnAutoConnectResume.setVisibility(paused ? View.VISIBLE : View.GONE);
     }
 
     private int notificationState() {
@@ -160,6 +193,7 @@ public class AutoConnectFragment extends Fragment {
     private void updatePermissionBanners() {
         updateBatteryOptimizationBanner();
         updateNotificationPermissionBanner();
+        updateStatus();
     }
 
     /**

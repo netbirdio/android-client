@@ -19,6 +19,9 @@
     <string name="auto_connect_disconnect_on_no_network">Bei fehlendem Netzwerk trennen</string>
     <string name="auto_connect_status_active">Aktiv</string>
     <string name="auto_connect_status_inactive">Inaktiv</string>
+    <string name="auto_connect_state_paused">Pausiert, bis sich das Netzwerk ändert</string>
+    <string name="auto_connect_state_off">Aus</string>
+    <string name="auto_connect_resume">Fortsetzen</string>
     <string name="auto_connect_trusted_networks_description">Wenn „Bei WLAN verbinden“ aktiviert ist, verbindet sich das VPN in diesen WLAN-Netzwerken nicht automatisch. Leer lassen, um dich in jedem WLAN-Netzwerk automatisch zu verbinden.</string>
     <string name="auto_connect_trusted_networks_empty">Noch keine vertrauenswürdigen Netzwerke hinzugefügt. Wenn „Bei WLAN verbinden“ aktiviert ist, verbindet sich das VPN automatisch mit jedem WLAN-Netzwerk, bis du eines hinzufügst.</string>
     <string name="auto_connect_add_network">Netzwerk hinzufügen</string>

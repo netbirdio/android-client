@@ -4,6 +4,8 @@
     <string name="fg_notification_connecting">Conectando…</string>
     <string name="fg_notification_disconnected">Desconectado</string>
     <string name="fg_notification_monitoring">Desconectado, aguardando mudanças de rede</string>
+    <string name="fg_notification_paused">Conexão automática em pausa até a rede mudar</string>
+    <string name="fg_notification_resume">Retomar</string>
     <string name="fg_notification_no_network">Nenhuma rede disponível</string>
     <string name="fg_notification_needs_login">Login necessário</string>
     <string name="fg_notification_error">Erro</string>

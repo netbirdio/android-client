@@ -19,6 +19,9 @@
     <string name="auto_connect_disconnect_on_no_network">Se déconnecter en l\'absence de réseau</string>
     <string name="auto_connect_status_active">Actif</string>
     <string name="auto_connect_status_inactive">Inactif</string>
+    <string name="auto_connect_state_paused">En pause jusqu\'au changement de réseau</string>
+    <string name="auto_connect_state_off">Désactivée</string>
+    <string name="auto_connect_resume">Reprendre</string>
     <string name="auto_connect_trusted_networks_description">Lorsque « Se connecter en Wi-Fi » est activé, le VPN ne se connectera pas automatiquement sur ces réseaux Wi-Fi. Laissez vide pour vous connecter automatiquement à n\'importe quel réseau Wi-Fi.</string>
     <string name="auto_connect_trusted_networks_empty">Aucun réseau de confiance ajouté pour le moment. Lorsque « Se connecter en Wi-Fi » est activé, se connecte automatiquement à n\'importe quel réseau Wi-Fi tant que vous n\'en ajoutez pas.</string>
     <string name="auto_connect_add_network">Ajouter un réseau</string>

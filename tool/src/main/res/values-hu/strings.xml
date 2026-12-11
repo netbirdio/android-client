@@ -4,6 +4,8 @@
     <string name="fg_notification_connecting">Csatlakozás…</string>
     <string name="fg_notification_disconnected">Lecsatlakozva</string>
     <string name="fg_notification_monitoring">Lecsatlakozva, várakozás hálózatváltozásra</string>
+    <string name="fg_notification_paused">Az automatikus csatlakozás szünetel a hálózat megváltozásáig</string>
+    <string name="fg_notification_resume">Folytatás</string>
     <string name="fg_notification_no_network">Nincs elérhető hálózat</string>
     <string name="fg_notification_needs_login">Bejelentkezés szükséges</string>
     <string name="fg_notification_error">Hiba</string>

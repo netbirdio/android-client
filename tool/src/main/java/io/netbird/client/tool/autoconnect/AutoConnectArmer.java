@@ -44,6 +44,15 @@ public final class AutoConnectArmer {
     }
 
     /**
+     * Ends a manual override (the Resume button) and applies the rules in full.
+     *
+     * @param context any context; used to address {@link VPNService}
+     */
+    public static void resume(Context context) {
+        context.startService(new Intent(context, VPNService.class).setAction(VPNService.ACTION_RESUME_AUTO_CONNECT));
+    }
+
+    /**
      * @param last the permission state seen the last time the screen checked, null before the first check
      * @param now the state now
      * @return true if the screen saw the state change (e.g. while away in system settings), so it

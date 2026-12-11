@@ -53,6 +53,7 @@ class ForegroundNotification {
     private boolean foregroundActive;
     private long sessionExpiresAtUnixSeconds;
     private State state = State.CONNECTING;
+    private boolean autoConnectPaused;
 
     public ForegroundNotification(android.net.VpnService vpnService) {
         this.service = vpnService;
@@ -84,6 +85,17 @@ class ForegroundNotification {
             return;
         }
         state = newState;
+        refreshIfActive();
+    }
+
+    /**
+     * Shows or hides the auto-connect "paused" status text and its Resume action.
+     */
+    public synchronized void setPaused(boolean paused) {
+        if (autoConnectPaused == paused) {
+            return;
+        }
+        autoConnectPaused = paused;
         refreshIfActive();
     }
 
@@ -213,6 +225,12 @@ class ForegroundNotification {
             builder.setContentText(service.getResources().getString(R.string.fg_notification_connected));
         }
 
+        if (autoConnectPaused) {
+            Intent resume = new Intent(service, VPNService.class).setAction(VPNService.ACTION_RESUME_AUTO_CONNECT);
+            builder.addAction(0, service.getString(R.string.fg_notification_resume),
+                    PendingIntent.getService(service, 2, resume,
+                            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        }
         return builder.build();
     }
 
@@ -226,7 +244,7 @@ class ForegroundNotification {
             case DISCONNECTED:
                 return R.string.fg_notification_disconnected;
             case MONITORING:
-                return R.string.fg_notification_monitoring;
+                return autoConnectPaused ? R.string.fg_notification_paused : R.string.fg_notification_monitoring;
             case NO_NETWORK:
                 return R.string.fg_notification_no_network;
             case NEEDS_LOGIN:

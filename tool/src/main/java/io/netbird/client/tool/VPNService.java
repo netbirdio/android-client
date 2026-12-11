@@ -20,6 +20,7 @@ import io.netbird.client.tool.autoconnect.AutoConnectController;
 import io.netbird.client.tool.autoconnect.AutoConnectHost;
 import io.netbird.client.tool.autoconnect.AutoConnectConsentNotification;
 import io.netbird.client.tool.autoconnect.AutoConnectPreferences;
+import io.netbird.client.tool.autoconnect.AutoConnectStatus;
 import io.netbird.client.tool.autoconnect.WifiInfoProvider;
 import io.netbird.client.tool.networks.ConcreteNetworkAvailabilityListener;
 import io.netbird.client.tool.networks.NetworkChangeDetector;
@@ -51,6 +52,8 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
     // AutoConnectArmer whenever a trigger is toggled and by BootReceiver.
     public static final String ACTION_START_MONITORING = "io.netbird.client.intent.action.START_MONITORING";
     public static final String ACTION_STOP_MONITORING = "io.netbird.client.intent.action.STOP_MONITORING";
+    // Ends a manual override of auto-connect (Resume button / notification action).
+    public static final String ACTION_RESUME_AUTO_CONNECT = "io.netbird.client.intent.action.RESUME_AUTO_CONNECT";
     // On ACTION_START_MONITORING: true when the user edited a trigger setting, absent/false for a
     // plain re-arm (after a connect, boot, a permission grant).
     public static final String EXTRA_USER_EDIT = "io.netbird.client.intent.extra.USER_EDIT";
@@ -84,6 +87,9 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
 
     private AutoConnectPreferences autoConnectPreferences;
     private AutoConnectController autoConnectController;
+    // Mirrors the auto-connect pause into the foreground notification (status text, Resume action).
+    private final AutoConnectStatus.Listener autoConnectStatusListener =
+            () -> fgNotification.setPaused(AutoConnectStatus.isPaused());
     // True whenever at least one auto-connect trigger is armed and this
     // service should stay alive/foreground to watch for it, independent of
     // whether the engine itself is currently connected.
@@ -155,6 +161,7 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         autoConnectController = new AutoConnectController(
                 autoConnectPreferences, new WifiInfoProvider(this), this);
         networkChangeDetector.subscribe(autoConnectController);
+        AutoConnectStatus.addListener(autoConnectStatusListener);
 
         networkChangeDetector.registerNetworkCallback();
         // Push the initial connectivity state into the Go client: transition
@@ -274,11 +281,14 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
             }
             return START_STICKY;
         }
+        if (ACTION_RESUME_AUTO_CONNECT.equals(intent.getAction())) {
+            autoConnectController.onResume();
+            return monitoringActive ? START_STICKY : START_NOT_STICKY;
+        }
         if (ACTION_STOP_MONITORING.equals(intent.getAction())) {
             monitoringActive = false;
             if (engineRunner.isRunning()) {
-                // Every trigger just got disabled by the user: keep the
-                // connection, but hand it over so no later event drops it.
+                // Every trigger just got disabled by the user: keep the connection.
                 autoConnectController.onSettingsChanged();
             } else {
                 fgNotification.stopForeground();
@@ -364,6 +374,7 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         networkAvailabilityListener.unsubscribe();
         networkChangeDetector.unsubscribe(networkAvailabilityListener);
         networkChangeDetector.unsubscribe(autoConnectController);
+        AutoConnectStatus.removeListener(autoConnectStatusListener);
         autoConnectController.dispose();
         networkChangeDetector.unregisterNetworkCallback();
 

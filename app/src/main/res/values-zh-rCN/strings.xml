@@ -19,6 +19,9 @@
     <string name="auto_connect_disconnect_on_no_network">无网络时断开连接</string>
     <string name="auto_connect_status_active">已启用</string>
     <string name="auto_connect_status_inactive">未启用</string>
+    <string name="auto_connect_state_paused">已暂停，直到网络变化</string>
+    <string name="auto_connect_state_off">已关闭</string>
+    <string name="auto_connect_resume">恢复</string>
     <string name="auto_connect_trusted_networks_description">启用“在 Wi-Fi 下连接”后，VPN 不会在这些 Wi-Fi 网络下自动连接。留空则在任意 Wi-Fi 网络下自动连接。</string>
     <string name="auto_connect_trusted_networks_empty">尚未添加受信任的网络。启用“在 Wi-Fi 下连接”后，在你添加之前，将在任意 Wi-Fi 网络下自动连接。</string>
     <string name="auto_connect_add_network">添加网络</string>

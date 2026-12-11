@@ -19,6 +19,9 @@
     <string name="auto_connect_disconnect_on_no_network">Отключаться при отсутствии сети</string>
     <string name="auto_connect_status_active">Активно</string>
     <string name="auto_connect_status_inactive">Неактивно</string>
+    <string name="auto_connect_state_paused">Приостановлено до смены сети</string>
+    <string name="auto_connect_state_off">Выключено</string>
+    <string name="auto_connect_resume">Возобновить</string>
     <string name="auto_connect_trusted_networks_description">Когда включено «Подключаться по Wi-Fi», VPN не будет подключаться автоматически в этих сетях Wi-Fi. Оставьте пустым, чтобы подключаться автоматически к любой сети Wi-Fi.</string>
     <string name="auto_connect_trusted_networks_empty">Доверенные сети ещё не добавлены. Когда включено «Подключаться по Wi-Fi», подключение выполняется автоматически к любой сети Wi-Fi, пока вы не добавите хотя бы одну.</string>
     <string name="auto_connect_add_network">Добавить сеть</string>

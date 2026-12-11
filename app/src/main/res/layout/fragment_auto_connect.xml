@@ -13,6 +13,37 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
+        <!-- Status: Active / Paused until the network changes (+ Resume) / Off -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/settings_row_bg"
+            android:gravity="center_vertical"
+            android:minHeight="56dp"
+            android:orientation="horizontal"
+            android:paddingStart="20dp"
+            android:paddingEnd="16dp">
+
+            <TextView
+                android:id="@+id/auto_connect_state_text"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="@color/nb_txt_light"
+                android:textSize="16sp"
+                tools:text="@string/auto_connect_status_active" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_auto_connect_resume"
+                style="@style/Widget.NetBird.Button.Secondary"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="36dp"
+                android:text="@string/auto_connect_resume"
+                android:visibility="gone"
+                tools:visibility="visible" />
+        </LinearLayout>
+
         <!-- Section: Networks -->
         <TextView
             style="@style/SettingsSectionHeader"
