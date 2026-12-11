@@ -15,6 +15,13 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 
+import io.netbird.client.tool.autoconnect.AutoConnectArmer;
+import io.netbird.client.tool.autoconnect.AutoConnectController;
+import io.netbird.client.tool.autoconnect.AutoConnectHost;
+import io.netbird.client.tool.autoconnect.AutoConnectConsentNotification;
+import io.netbird.client.tool.autoconnect.AutoConnectPreferences;
+import io.netbird.client.tool.autoconnect.AutoConnectStatus;
+import io.netbird.client.tool.autoconnect.WifiInfoProvider;
 import io.netbird.client.tool.networks.ConcreteNetworkAvailabilityListener;
 import io.netbird.client.tool.networks.NetworkChangeDetector;
 import io.netbird.gomobile.android.Android;
@@ -27,13 +34,29 @@ import io.netbird.gomobile.android.TunSettings;
 import io.netbird.gomobile.android.URLOpener;
 
 
-public class VPNService extends android.net.VpnService {
+/**
+ * Android VpnService that runs the NetBird engine, keeps the foreground notification and session monitoring up to date, and, as an {@link AutoConnectHost}, lets {@link AutoConnectController} connect and disconnect it from network changes.
+ */
+public class VPNService extends android.net.VpnService implements AutoConnectHost {
     private final static String LOGTAG = "service";
     public static final String INTENT_ACTION_START = "io.netbird.client.intent.action.START_SERVICE";
     public static final String ACTION_STOP_ENGINE = "io.netbird.client.intent.action.STOP_ENGINE";
     // Launches MainActivity to run the interactive session-extend flow; set
     // on the persistent notification's "Extend session" action.
     public static final String ACTION_EXTEND_SESSION = "io.netbird.client.intent.action.EXTEND_SESSION";
+    // Launches MainActivity and re-runs the interactive login; set on the
+    // persistent notification's content intent while login is required, so
+    // tapping it goes straight into login instead of just opening the app.
+    public static final String ACTION_LOGIN_REQUIRED = "io.netbird.client.intent.action.LOGIN_REQUIRED";
+    // Arms/disarms auto-connect's background network monitoring — sent by
+    // AutoConnectArmer whenever a trigger is toggled and by BootReceiver.
+    public static final String ACTION_START_MONITORING = "io.netbird.client.intent.action.START_MONITORING";
+    public static final String ACTION_STOP_MONITORING = "io.netbird.client.intent.action.STOP_MONITORING";
+    // Ends a manual override of auto-connect (Resume button / notification action).
+    public static final String ACTION_RESUME_AUTO_CONNECT = "io.netbird.client.intent.action.RESUME_AUTO_CONNECT";
+    // On ACTION_START_MONITORING: true when the user edited a trigger setting, absent/false for a
+    // plain re-arm (after a connect, boot, a permission grant).
+    public static final String EXTRA_USER_EDIT = "io.netbird.client.intent.extra.USER_EDIT";
     // Announces that a changed MDM policy has been applied, so a bound UI can
     // say so and re-read what it is now allowed to show.
     public static final String ACTION_MDM_POLICY_APPLIED = "io.netbird.client.intent.action.MDM_POLICY_APPLIED";
@@ -62,6 +85,19 @@ public class VPNService extends android.net.VpnService {
     private android.content.BroadcastReceiver stopEngineReceiver;
     private android.content.BroadcastReceiver mdmPolicyReceiver;
 
+    private AutoConnectPreferences autoConnectPreferences;
+    private AutoConnectController autoConnectController;
+    // Mirrors the auto-connect pause into the foreground notification (status text, Resume action).
+    private final AutoConnectStatus.Listener autoConnectStatusListener =
+            () -> fgNotification.setPaused(AutoConnectStatus.isPaused());
+    // True whenever at least one auto-connect trigger is armed and this
+    // service should stay alive/foreground to watch for it, independent of
+    // whether the engine itself is currently connected.
+    private boolean monitoringActive = false;
+
+    /**
+     * Sets up the engine, notifications, network monitoring and the auto-connect controller, which is subscribed to network changes alongside the engine's own listener.
+     */
     @Override
     public void onCreate() {
         super.onCreate();
@@ -120,6 +156,13 @@ public class VPNService extends android.net.VpnService {
         networkChangeDetector = new NetworkChangeDetector(
                 (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE));
         networkChangeDetector.subscribe(networkAvailabilityListener);
+
+        autoConnectPreferences = new AutoConnectPreferences(this);
+        autoConnectController = new AutoConnectController(
+                autoConnectPreferences, new WifiInfoProvider(this), this);
+        networkChangeDetector.subscribe(autoConnectController);
+        AutoConnectStatus.addListener(autoConnectStatusListener);
+
         networkChangeDetector.registerNetworkCallback();
         // Push the initial connectivity state into the Go client: transition
         // events alone would leave it stuck at the online default when the
@@ -199,14 +242,67 @@ public class VPNService extends android.net.VpnService {
         engineRunner.restart();
     }
 
+    /**
+     * Handles service start requests: ACTION_START_MONITORING arms background monitoring and re-evaluates triggers, ACTION_STOP_MONITORING disarms it (disconnecting a running engine), and a null intent after a process restart re-arms monitoring if any trigger is enabled.
+     *
+     * @param intent the start intent, or null after a process restart
+     * @param flags delivery flags
+     * @param startId id of this start request
+     * @return START_STICKY while monitoring should survive process death, otherwise START_NOT_STICKY
+     */
     @Override
     public int onStartCommand(@Nullable final Intent intent, final int flags, final int startId) {
         Log.d(LOGTAG, "onStartCommand");
         if (intent == null) {
+            // A process restart after being killed delivers a null intent;
+            // re-arm monitoring here so it isn't silently lost until the
+            // next explicit trigger or reboot.
+            if (autoConnectPreferences != null && autoConnectPreferences.isAnyTriggerArmed()
+                    && !engineRunner.isRunning()) {
+                monitoringActive = true;
+                fgNotification.setState(ForegroundNotification.State.MONITORING);
+                fgNotification.startForeground();
+                return START_STICKY;
+            }
+            return START_NOT_STICKY;
+        }
+
+        if (ACTION_START_MONITORING.equals(intent.getAction())) {
+            monitoringActive = true;
+            fgNotification.setState(currentState());
+            fgNotification.startForeground();
+            // Sent every time a trigger or the trusted-network list changes
+            // (not just when arming from zero), so a toggle flip is acted on
+            // immediately instead of waiting for the next network event.
+            if (intent.getBooleanExtra(EXTRA_USER_EDIT, false)) {
+                autoConnectController.onSettingsChanged();
+            } else {
+                autoConnectController.onMonitoringResync();
+            }
+            return START_STICKY;
+        }
+        if (ACTION_RESUME_AUTO_CONNECT.equals(intent.getAction())) {
+            autoConnectController.onResume();
+            return monitoringActive ? START_STICKY : START_NOT_STICKY;
+        }
+        if (ACTION_STOP_MONITORING.equals(intent.getAction())) {
+            monitoringActive = false;
+            if (engineRunner.isRunning()) {
+                // Every trigger just got disabled by the user: keep the connection.
+                autoConnectController.onSettingsChanged();
+            } else {
+                fgNotification.stopForeground();
+                stopSelf();
+            }
             return START_NOT_STICKY;
         }
 
         if (INTENT_ALWAYS_ON_START.equals(intent.getAction())) {
+            // This fires only when Android's own system-level "Always-on VPN"
+            // setting (Settings > Network > VPN > gear icon > Always-on VPN)
+            // is turned on for this app — a separate OS feature from
+            // AutoConnect's own triggers, and it ignores them entirely.
+            Log.i(LOGTAG, "OS-level Always-on VPN start requested (independent of AutoConnect triggers)");
             // CONNECTING is only a safe assumption when the run below actually
             // starts the engine; on a re-delivery over a running engine no
             // event would follow to correct it, so read the state instead.
@@ -235,15 +331,24 @@ public class VPNService extends android.net.VpnService {
         return myBinder;
     }
 
+    /**
+     * Stops the service when the last client unbinds, unless the engine is running or auto-connect monitoring is active.
+     *
+     * @param intent the intent used to bind
+     * @return false; onRebind is not needed
+     */
     @Override
     public boolean onUnbind(Intent intent) {
         Log.d(LOGTAG, "unbind from activity");
-        if (!engineRunner.isRunning()) {
+        if (!engineRunner.isRunning() && !monitoringActive) {
             stopSelf();
         }
         return false; // false means do not call onRebind
     }
 
+    /**
+     * Unsubscribes the engine and auto-connect listeners, unregisters the network callbacks and stops the engine.
+     */
     @Override
     public void onDestroy() {
         super.onDestroy();
@@ -267,7 +372,10 @@ public class VPNService extends android.net.VpnService {
         }
 
         networkAvailabilityListener.unsubscribe();
-        networkChangeDetector.unsubscribe();
+        networkChangeDetector.unsubscribe(networkAvailabilityListener);
+        networkChangeDetector.unsubscribe(autoConnectController);
+        AutoConnectStatus.removeListener(autoConnectStatusListener);
+        autoConnectController.dispose();
         networkChangeDetector.unregisterNetworkCallback();
 
         sessionMonitor.shutdown();
@@ -294,6 +402,63 @@ public class VPNService extends android.net.VpnService {
         return new Builder();
     }
 
+    // AutoConnectHost — lets AutoConnectController drive the engine without
+    // depending on VPNService internals directly.
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public boolean isEngineRunning() {
+        return engineRunner.isRunning();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    /** {@inheritDoc} */
+    @Override
+    public boolean isEngineConnected() {
+        return STATUS_CONNECTED.equals(engineRunner.status());
+    }
+
+    @Override
+    public boolean hasVpnConsent() {
+        return VpnService.prepare(this) == null;
+    }
+
+    /**
+     * Starts the active profile's engine without an interactive login flow.
+     */
+    @Override
+    public void requestConnect() {
+        Log.i(LOGTAG, "AutoConnect: requestConnect() — starting engine");
+        // Same null-URLOpener pattern NetbirdTileService already uses for
+        // connects triggered outside an Activity: no interactive login flow,
+        // just resumes the currently-active profile's session.
+        ((MyLocalBinder) myBinder).runEngine(null, false);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void requestDisconnect() {
+        Log.i(LOGTAG, "AutoConnect: requestDisconnect() — stopping engine");
+        ((MyLocalBinder) myBinder).stopEngine();
+    }
+
+    /**
+     * Shows the rate-limited "VPN permission needed" notification.
+     */
+    @Override
+    public void notifyConsentRequired() {
+        AutoConnectConsentNotification.show(this);
+    }
+
+    /**
+     * Binder through which bound clients such as MainActivity control the service: preparing VPN consent, starting and stopping the engine, and querying peers, networks, routes and debug bundles.
+     */
     public class MyLocalBinder extends Binder {
         @Override
         protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
@@ -308,14 +473,29 @@ public class VPNService extends android.net.VpnService {
             return VpnService.prepare(context);
         }
 
+        /**
+         * Starts the engine and shows the connecting notification, then re-syncs auto-connect monitoring with the stored preferences.
+         *
+         * @param urlOpener opens login URLs, or null for non-interactive starts
+         * @param isAndroidTV whether the device is an Android TV
+         */
         public void runEngine(URLOpener urlOpener, boolean isAndroidTV) {
+            autoConnectController.onUserStart();
             fgNotification.setState(ForegroundNotification.State.CONNECTING);
             fgNotification.startForeground();
             sessionNotification.cancelExpired();
             engineRunner.run(urlOpener, isAndroidTV);
+            // Re-derive monitoringActive from current preferences on every connect:
+            // this service instance may have been recreated (e.g. after a prior
+            // disconnect with the app closed) without going through one of
+            // the explicit arming paths, which would otherwise leave a
+            // still-armed auto-connect setup unmonitored after this session
+            // disconnects.
+            AutoConnectArmer.resync(VPNService.this);
         }
 
         public void stopEngine() {
+            autoConnectController.onUserStop();
             engineRunner.stop();
         }
 
@@ -496,7 +676,7 @@ public class VPNService extends android.net.VpnService {
         }
         // Idle — the run loop is not running (never started, or stopped) —
         // and anything the Go side may add later.
-        return ForegroundNotification.State.DISCONNECTED;
+        return monitoringActive ? ForegroundNotification.State.MONITORING : ForegroundNotification.State.DISCONNECTED;
     }
 
     /**
@@ -523,15 +703,25 @@ public class VPNService extends android.net.VpnService {
         @Override
         public void onConnected() {
             fgNotification.setState(ForegroundNotification.State.CONNECTED);
+            // Registered before the controller exists, so it may be null.
+            if (autoConnectController != null) {
+                // Retries a disconnect that was deferred while still connecting.
+                autoConnectController.onEngineConnected();
+            }
         }
 
         @Override
         public void onDisconnecting() {
         }
 
+        /**
+         * Shows MONITORING if auto-connect monitoring is active, otherwise DISCONNECTED.
+         */
         @Override
         public void onDisconnected() {
-            fgNotification.setState(ForegroundNotification.State.DISCONNECTED);
+            fgNotification.setState(monitoringActive
+                    ? ForegroundNotification.State.MONITORING
+                    : ForegroundNotification.State.DISCONNECTED);
         }
 
         @Override
@@ -549,8 +739,16 @@ public class VPNService extends android.net.VpnService {
             sessionMonitor.onStateChanged();
         }
 
+        /**
+         * Updates the notification after the engine stops: keeps a login prompt if login is required, keeps the monitoring notification up if monitoring is active, and otherwise removes the foreground notification.
+         */
         @Override
         public void onStopped() {
+            // addServiceStateListener fires onStopped during onCreate, before
+            // the controller exists.
+            if (autoConnectController != null) {
+                autoConnectController.onEngineStopped();
+            }
             // Set before tearing the notification down: stopForeground can
             // leave the notification on screen briefly (and does leave it when
             // the service keeps running for a rebind), so it must not linger
@@ -560,14 +758,33 @@ public class VPNService extends android.net.VpnService {
             // the login prompt instead of overwriting it with a plain
             // "Disconnected" — the Go side latches NeedsLogin until an actual
             // login or extend clears it, so this stays true across the stop.
-            fgNotification.setState(sessionMonitor.isLoginRequired()
+            boolean loginRequired = sessionMonitor.isLoginRequired();
+            fgNotification.setState(loginRequired
                     ? ForegroundNotification.State.NEEDS_LOGIN
-                    : ForegroundNotification.State.DISCONNECTED);
-            fgNotification.stopForeground();
+                    : (monitoringActive ? ForegroundNotification.State.MONITORING : ForegroundNotification.State.DISCONNECTED));
+            if (loginRequired) {
+                // Re-post rather than just refresh: onError() may not have
+                // run first (or may have been a different error), so the
+                // notification isn't guaranteed to already be active here.
+                fgNotification.startForeground();
+            } else if (monitoringActive) {
+                // Keep the foreground notification up (as the monitoring
+                // state) instead of tearing it down, so the service and its
+                // network-callback registration stay alive to watch for the
+                // next trigger.
+                fgNotification.refreshIfActive();
+            } else {
+                fgNotification.stopForeground();
+            }
             sessionMonitor.onStateChanged();
             SessionWarningScheduler.cancelAll(VPNService.this);
         }
 
+        /**
+         * Shows the login prompt or, for other errors, MONITORING or ERROR; the notification is kept (re-posted) when login is required or monitoring is active.
+         *
+         * @param msg the engine error message
+         */
         @Override
         public void onError(String msg) {
             // An expired session surfaces here first (the run loop gives up
@@ -577,10 +794,22 @@ public class VPNService extends android.net.VpnService {
             // Same split the desktop tray makes: the NeedsLogin status label
             // means the user has to sign in, which is worth saying outright.
             // Anything else is a generic engine failure.
-            fgNotification.setState(sessionMonitor.isLoginRequired()
+            boolean loginRequired = sessionMonitor.isLoginRequired();
+            fgNotification.setState(loginRequired
                     ? ForegroundNotification.State.NEEDS_LOGIN
-                    : ForegroundNotification.State.ERROR);
-            fgNotification.stopForeground();
+                    : (monitoringActive ? ForegroundNotification.State.MONITORING : ForegroundNotification.State.ERROR));
+            if (loginRequired || monitoringActive) {
+                // Keep the notification up (re-posting, not just refreshing,
+                // in case it was somehow not already active) so the user has
+                // something to tap back into login with, or so the service
+                // stays alive to watch for the next trigger — the onStopped()
+                // that usually follows this only refreshes an already-active
+                // notification, so tearing it down here would hide the
+                // prompt for good instead of just updating its text.
+                fgNotification.startForeground();
+            } else {
+                fgNotification.stopForeground();
+            }
         }
     };
 
