@@ -35,16 +35,18 @@ class IFace implements TunAdapter {
             addrV6 = InetNetwork.parse(addressV6);
         }
         long fd = -1;
+        boolean tunnelResolver = addsTunnelResolver(dns);
 
         try {
-            fd = createTun(addr.getAddress().getHostAddress(), addr.getMask(), addrV6, (int) mtu, dns, searchDomains, routes);
+            fd = createTun(addr.getAddress().getHostAddress(), addr.getMask(), addrV6, (int) mtu,
+                    tunnelResolver ? dns : null, searchDomains, routes);
         } catch (Exception e) {
             Log.e(LOGTAG, "failed to create tunnel", e);
         }
 
         // only set the currently used TUN parameters if createTun didn't throw exceptions
         if (fd != -1) {
-            this.vpnService.setCurrentTUNParameters(new TUNParameters(address, addressV6, mtu, dns, searchDomainsString, routesString));
+            this.vpnService.setCurrentTUNParameters(new TUNParameters(address, addressV6, mtu, dns, searchDomainsString, routesString, tunnelResolver));
         }
 
         return fd;
@@ -58,7 +60,7 @@ class IFace implements TunAdapter {
         return true;
     }
 
-    private int createTun(String ip, int prefixLength, InetNetwork addrV6, int mtu, String dns, String[] searchDomains, LinkedList<Route> routes) throws Exception {
+    private int createTun(String ip, int prefixLength, InetNetwork addrV6, int mtu, String tunnelResolver, String[] searchDomains, LinkedList<Route> routes) throws Exception {
         VpnService.Builder builder = vpnService.getBuilder();
         builder.addAddress(ip, prefixLength);
         if (addrV6 != null) {
@@ -68,7 +70,9 @@ class IFace implements TunAdapter {
         builder.allowFamily(OsConstants.AF_INET);
         builder.allowFamily(OsConstants.AF_INET6);
         builder.setMtu(mtu);
-        prepareDnsSetting(builder, dns);
+        if (tunnelResolver != null) {
+            builder.addDnsServer(tunnelResolver);
+        }
         for (String sd : searchDomains) {
             builder.addSearchDomain(sd);
             Log.d(LOGTAG,"add search domain: "+ sd);
@@ -102,16 +106,12 @@ class IFace implements TunAdapter {
     }
 
     /**
-     * Adds the tunnel resolver unless Private DNS is pinned to a hostname, in
-     * which case the OS could not reach it.
+     * Decides whether the tunnel gets the resolver: not when Private DNS is
+     * pinned to a hostname, in which case the OS could not reach it.
      */
-    private void prepareDnsSetting(VpnService.Builder builder, String dns) {
-        if(dns == null) {
-            return;
-        }
-
-        if(dns.isEmpty()) {
-            return;
+    private boolean addsTunnelResolver(String dns) {
+        if (dns == null || dns.isEmpty()) {
+            return false;
         }
 
         // The engine's watcher follows the physical network, which the active
@@ -124,13 +124,13 @@ class IFace implements TunAdapter {
         // the tunnel would only make every lookup fail. Automatic mode
         // falls back to plain DNS when a resolver has no TLS, and Off never
         // asks, so in both the tunnel resolver works.
-        if (DNSWatch.shouldAddTunnelResolver(privateDnsHost)) {
-            builder.addDnsServer(dns);
+        if (DNSWatch.shouldAddTunnelResolver(dns, privateDnsHost)) {
             Log.d(LOGTAG, "no private dns hostname is set, adding the tunnel resolver " + dns);
-        } else {
-            Log.d(LOGTAG, "private dns hostname " + privateDnsHost
-                    + " is set, leaving the tunnel resolver out");
+            return true;
         }
+        Log.d(LOGTAG, "private dns hostname " + privateDnsHost
+                + " is set, leaving the tunnel resolver out");
+        return false;
     }
 
     /**

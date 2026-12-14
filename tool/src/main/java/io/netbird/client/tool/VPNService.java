@@ -51,7 +51,8 @@ public class VPNService extends android.net.VpnService {
     private SessionNotification sessionNotification;
     private SessionMonitor sessionMonitor;
     private ProfileManagerWrapper profileManager;
-    private TUNParameters currentTUNParameters;
+    // Written by IFace on the engine's thread, read on the TUN creator thread.
+    private volatile TUNParameters currentTUNParameters;
     private NetworkChangeNotifier notifier;
 
     private RouteChangeListener listener;
@@ -89,6 +90,10 @@ public class VPNService extends android.net.VpnService {
 
         engineRunner = new EngineRunner(this, notifier, tunAdapter, iFaceDiscover, versionName,
                 preferences.isTraceLogEnabled(), Version.isDebuggable(this), profileManager);
+
+        // Only a trigger: recreateTUN rebuilds when the resolver decision differs
+        // from the one the current tunnel was built with.
+        engineRunner.setPrivateDnsObserver(() -> queueTUNRenewal(false));
 
         // Session tracking lives here, in the service — the Android analogue
         // of the desktop daemon — so warnings and the expired notification
@@ -610,10 +615,18 @@ public class VPNService extends android.net.VpnService {
 
         String routes = settings.getRoutes();
         String searchDomains = settings.getSearchDomains();
+        // Read currentTUNParameters again here, not from a copy taken earlier: while
+        // an engine starts, getTunSettings waits for it, and the field then holds
+        // the tunnel that start built rather than the previous run's.
+        boolean resolverChanged = currentTUNParameters.tunnelResolverAdded
+                != DNSWatch.shouldAddTunnelResolver(currentTUNParameters.dns, privateDnsServerName());
         // A changed app filter leaves routes and search domains untouched, so the
         // usual guard would skip the very rebuild that applies it.
-        if (!force && !currentTUNParameters.didChange(routes, searchDomains)) {
+        if (!force && !resolverChanged && !currentTUNParameters.didChange(routes, searchDomains)) {
             return;
+        }
+        if (resolverChanged) {
+            Log.d(LOGTAG, "private dns changed the tunnel resolver decision, rebuilding the tunnel");
         }
 
         var iface = new IFace(VPNService.this);
