@@ -5,14 +5,11 @@ import android.annotation.SuppressLint;
 import android.content.pm.PackageManager;
 import android.net.VpnService;
 import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.system.OsConstants;
 import android.util.Log;
 
 import java.util.LinkedList;
-import java.util.concurrent.CountDownLatch;
 
 import io.netbird.gomobile.android.TunAdapter;
 import io.netbird.client.tool.wg.BackendException;
@@ -117,32 +114,22 @@ class IFace implements TunAdapter {
             return;
         }
 
-        CountDownLatch latch = new CountDownLatch(1);
+        // The engine's watcher follows the physical network, which the active
+        // network stops being once the tunnel is up, and keeps the last hostname
+        // through a handover.
+        String privateDnsHost = vpnService.privateDnsServerName();
 
-        // ConnectivityManager must to run on the main thread instead of a Go routine
-        new Handler(Looper.getMainLooper()).post(() -> {
-            DNSWatch dnsWatch = new DNSWatch(vpnService);
-            String privateDnsHost = dnsWatch.privateDnsServerName();
-
-            // Only a Private DNS hostname keeps the resolver out. With one set
-            // the OS talks TLS to that host exclusively, so a plain resolver in
-            // the tunnel would only make every lookup fail. Automatic mode
-            // falls back to plain DNS when a resolver has no TLS, and Off never
-            // asks, so in both the tunnel resolver works.
-            if (DNSWatch.shouldAddTunnelResolver(privateDnsHost)) {
-                builder.addDnsServer(dns);
-            } else {
-                Log.d(LOGTAG, "private dns hostname " + privateDnsHost
-                        + " is set, leaving the tunnel resolver out");
-            }
-
-            latch.countDown();
-        });
-
-        try {
-            latch.await(); // Will block the current thread until countDown() is called
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        // Only a Private DNS hostname keeps the resolver out. With one set
+        // the OS talks TLS to that host exclusively, so a plain resolver in
+        // the tunnel would only make every lookup fail. Automatic mode
+        // falls back to plain DNS when a resolver has no TLS, and Off never
+        // asks, so in both the tunnel resolver works.
+        if (DNSWatch.shouldAddTunnelResolver(privateDnsHost)) {
+            builder.addDnsServer(dns);
+            Log.d(LOGTAG, "no private dns hostname is set, adding the tunnel resolver " + dns);
+        } else {
+            Log.d(LOGTAG, "private dns hostname " + privateDnsHost
+                    + " is set, leaving the tunnel resolver out");
         }
     }
 

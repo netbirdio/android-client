@@ -39,6 +39,7 @@ class EngineRunner {
     private final Client goClient;
     private ConnectionListener connectionListener;
     private volatile boolean restartPending;
+    private volatile DNSWatch activeDnsWatch;
 
     public EngineRunner(Context context, NetworkChangeListener networkChangeListener, TunAdapter tunAdapter,
                         IFaceDiscover iFaceDiscover, String versionName, boolean isTraceLogEnabled, boolean isDebuggable,
@@ -147,6 +148,7 @@ class EngineRunner {
         engineIsRunning = true;
         Runnable r = () -> {
             DNSWatch dnsWatch = new DNSWatch(context);
+            activeDnsWatch = dnsWatch;
 
             var envList = EnvVarPackager.getEnvironmentVariables(preferences);
 
@@ -228,6 +230,16 @@ class EngineRunner {
 
     private void changed(DNSList dnsServers) throws Exception {
         goClient.onUpdatedHostDNS(dnsServers);
+    }
+
+    /**
+     * The Private DNS hostname of the physical network as the latest run's DNS
+     * watcher saw it, or null unless strict mode is on.
+     */
+    @Nullable
+    public String privateDnsServerName() {
+        DNSWatch watch = activeDnsWatch;
+        return watch == null ? null : watch.privateDnsServerName();
     }
 
     public synchronized boolean isRunning() {

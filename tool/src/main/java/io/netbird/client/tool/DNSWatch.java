@@ -23,21 +23,27 @@ public class DNSWatch {
     private static final String LOGTAG = "DNSWatch";
     private final ConnectivityManager connectivityManager;
     private DNSList dnsServers;
-    private String privateDnsServerName;
+    // Read without the lock: onNewDNSList holds it while calling into Go, and
+    // a tunnel build must not wait on that.
+    private volatile String privateDnsServerName;
     private DNSChangeListener listener;
 
 
     DNSWatch(Context context) {
         connectivityManager = context.getSystemService(ConnectivityManager.class);
         dnsServers  = readActiveDns();
+        privateDnsServerName = readPrivateDnsServerName();
     }
 
     public synchronized DNSList dnsServers() {
         return dnsServers;
     }
 
-    /** The configured Private DNS hostname, or null unless strict mode is on. */
-    public synchronized String privateDnsServerName() {
+    /**
+     * The Private DNS hostname of the physical network, or null unless strict
+     * mode is on. Keeps the last value seen while no physical network exists.
+     */
+    public String privateDnsServerName() {
         return privateDnsServerName;
     }
 
@@ -80,12 +86,40 @@ public class DNSWatch {
             return new DNSList();
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            privateDnsServerName = props.getPrivateDnsServerName();
-        }
-
         List<InetAddress>  list = extendWithFallbackDNS(props.getDnsServers());
         return toDnsList(list);
+    }
+
+    /**
+     * Reads the hostname from a physical network rather than the active one:
+     * once the tunnel is up, the active network of this app is the tunnel, which
+     * does not reliably carry it. The setting is device-wide, so any physical
+     * network gives the same answer.
+     */
+    private String readPrivateDnsServerName() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return null;
+        }
+
+        // getAllNetworks() is deprecated in favor of callbacks, but this read has
+        // to answer before any callback can have fired.
+        for (Network network : connectivityManager.getAllNetworks()) {
+            NetworkCapabilities caps = connectivityManager.getNetworkCapabilities(network);
+            if (caps == null
+                    || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                    || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                continue;
+            }
+            LinkProperties props = connectivityManager.getLinkProperties(network);
+            if (props == null) {
+                continue;
+            }
+            String name = props.getPrivateDnsServerName();
+            if (name != null && !name.isEmpty()) {
+                return name;
+            }
+        }
+        return null;
     }
 
     private void registerNetworkCallback() {

@@ -638,4 +638,9 @@ public class VPNService extends android.net.VpnService {
     public void setCurrentTUNParameters(TUNParameters currentTUNParameters) {
         this.currentTUNParameters = currentTUNParameters;
     }
+
+    /** The Private DNS hostname a tunnel build decides on, or null unless strict mode is on. */
+    String privateDnsServerName() {
+        return engineRunner.privateDnsServerName();
+    }
 }
