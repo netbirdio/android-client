@@ -131,6 +131,12 @@
     <string name="advanced_rosenpass">Rosenpass engedélyezése</string>
     <string name="advanced_rosenpass_permissive">Rosenpass engedékeny mód engedélyezése.</string>
     <string name="advanced_rosenpass_deprecated">Elavult: a Rosenpass-támogatás egy jövőbeli kiadásban eltávolításra kerülhet.</string>
+    <string name="advanced_rosenpass_mlkem_exclusive">Nem használható együtt az ML-KEM-mel.</string>
+    <string name="advanced_section_mlkem">ML-KEM</string>
+    <string name="advanced_mlkem">ML-KEM engedélyezése</string>
+    <string name="advanced_mlkem_help">Kvantumbiztos kulcscserét (ML-KEM-1024) ad a többi peerrel létesített kapcsolatokhoz. Nem használható együtt a Rosenpass-szal.</string>
+    <string name="advanced_mlkem_strict">ML-KEM szigorú mód engedélyezése</string>
+    <string name="advanced_mlkem_strict_help">Blokkolja a forgalmat egy peer felé, amíg a kvantumbiztos kulcs létre nem jön. Az ML-KEM nélküli peerek elérhetetlenné válnak.</string>
     <string name="advanced_title_network_security">Hálózat és biztonság</string>
 
     <string name="advanced_disable_client_routes">Kliens útvonalak letiltása</string>
