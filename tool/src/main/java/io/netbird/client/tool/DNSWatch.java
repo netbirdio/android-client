@@ -154,12 +154,11 @@ public class DNSWatch {
     }
 
     private void registerNetworkCallback() {
+        // No transport filter, so the callback covers the same networks as the
+        // initial hostname read, Bluetooth and USB tethering included.
         NetworkRequest networkRequest = new NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                .addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
-                .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
                 .build();
         connectivityManager.requestNetwork(networkRequest, networkCallback);
     }
