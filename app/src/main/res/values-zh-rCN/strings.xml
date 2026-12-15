@@ -120,6 +120,12 @@
     <string name="advanced_rosenpass">启用 Rosenpass</string>
     <string name="advanced_rosenpass_permissive">启用 Rosenpass 宽松模式。</string>
     <string name="advanced_rosenpass_deprecated">已弃用：Rosenpass 支持可能会在未来的版本中移除。</string>
+    <string name="advanced_rosenpass_mlkem_exclusive">不能与 ML-KEM 同时使用。</string>
+    <string name="advanced_section_mlkem">ML-KEM</string>
+    <string name="advanced_mlkem">启用 ML-KEM</string>
+    <string name="advanced_mlkem_help">为与其他对等节点的连接添加后量子密钥交换 (ML-KEM-1024)。不能与 Rosenpass 同时使用。</string>
+    <string name="advanced_mlkem_strict">启用 ML-KEM 严格模式</string>
+    <string name="advanced_mlkem_strict_help">在后量子密钥建立之前阻止发往对等节点的流量。未启用 ML-KEM 的对等节点将无法访问。</string>
     <string name="advanced_title_network_security">网络与安全</string>
 
     <string name="advanced_disable_client_routes">禁用客户端路由</string>

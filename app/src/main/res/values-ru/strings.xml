@@ -120,6 +120,12 @@
     <string name="advanced_rosenpass">Включить Rosenpass</string>
     <string name="advanced_rosenpass_permissive">Включить разрешающий режим Rosenpass.</string>
     <string name="advanced_rosenpass_deprecated">Устарело: поддержка Rosenpass может быть удалена в одном из будущих выпусков.</string>
+    <string name="advanced_rosenpass_mlkem_exclusive">Нельзя использовать вместе с ML-KEM.</string>
+    <string name="advanced_section_mlkem">ML-KEM</string>
+    <string name="advanced_mlkem">Включить ML-KEM</string>
+    <string name="advanced_mlkem_help">Добавляет постквантовый обмен ключами (ML-KEM-1024) к соединениям с другими пирами. Нельзя использовать вместе с Rosenpass.</string>
+    <string name="advanced_mlkem_strict">Включить строгий режим ML-KEM</string>
+    <string name="advanced_mlkem_strict_help">Блокирует трафик к пиру, пока не установлен постквантовый ключ. Пиры без ML-KEM становятся недоступны.</string>
     <string name="advanced_title_network_security">Сеть и безопасность</string>
 
     <string name="advanced_disable_client_routes">Отключить клиентские маршруты</string>

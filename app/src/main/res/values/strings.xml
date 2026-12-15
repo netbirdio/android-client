@@ -200,6 +200,12 @@
     <string name="advanced_rosenpass">Enable Rosenpass</string>
     <string name="advanced_rosenpass_permissive">Enable Rosenpass permissive mode.</string>
     <string name="advanced_rosenpass_deprecated">Deprecated: Rosenpass support may be removed in a future release.</string>
+    <string name="advanced_rosenpass_mlkem_exclusive">Cannot run together with ML-KEM.</string>
+    <string name="advanced_section_mlkem">ML-KEM</string>
+    <string name="advanced_mlkem">Enable ML-KEM</string>
+    <string name="advanced_mlkem_help">Add a post-quantum key exchange (ML-KEM-1024) to connections with other peers. Cannot run together with Rosenpass.</string>
+    <string name="advanced_mlkem_strict">Enable ML-KEM strict mode</string>
+    <string name="advanced_mlkem_strict_help">Block traffic to a peer until the post-quantum key is established. Peers without ML-KEM become unreachable.</string>
     <string name="advanced_title_network_security">Network &amp; Security</string>
 
     <string name="advanced_disable_client_routes">Disable client routes</string>

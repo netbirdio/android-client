@@ -38,6 +38,15 @@ public final class MDMRestrictions {
         public final boolean wireguardPort;
         public final boolean rosenpassEnabled;
         public final boolean rosenpassPermissive;
+        public final boolean mlkemEnabled;
+        public final boolean mlkemStrict;
+        /**
+         * The policy turns the feature on, as opposed to only managing it; false
+         * also when the key is not managed. ML-KEM and Rosenpass cannot run
+         * together, so a feature forced on locks the other one off.
+         */
+        public final boolean mlkemForcedOn;
+        public final boolean rosenpassForcedOn;
         public final boolean disableClientRoutes;
         public final boolean disableServerRoutes;
         /** Tri-state: null = not managed. */
@@ -68,6 +77,10 @@ public final class MDMRestrictions {
             wireguardPort = json.optBoolean("wireguardPort", false);
             rosenpassEnabled = json.optBoolean("rosenpassEnabled", false);
             rosenpassPermissive = json.optBoolean("rosenpassPermissive", false);
+            mlkemEnabled = json.optBoolean("mlkemEnabled", false);
+            mlkemStrict = json.optBoolean("mlkemStrict", false);
+            mlkemForcedOn = json.optBoolean("mlkemForcedOn", false);
+            rosenpassForcedOn = json.optBoolean("rosenpassForcedOn", false);
             disableClientRoutes = json.optBoolean("disableClientRoutes", false);
             disableServerRoutes = json.optBoolean("disableServerRoutes", false);
             allowServerSSH = triState(json, "allowServerSSH");
@@ -82,6 +95,16 @@ public final class MDMRestrictions {
             disableIPv6 = json.optBoolean("disableIPv6", false);
             forceRelay = json.optBoolean("forceRelay", false);
             disableAdvancedView = triState(json, "disableAdvancedView");
+        }
+
+        /** True when the policy manages ML-KEM and keeps it off. */
+        public boolean mlkemForcedOff() {
+            return mlkemEnabled && !mlkemForcedOn;
+        }
+
+        /** True when the policy manages Rosenpass and keeps it off. */
+        public boolean rosenpassForcedOff() {
+            return rosenpassEnabled && !rosenpassForcedOn;
         }
 
         /** True when a management URL is enforced by policy. */

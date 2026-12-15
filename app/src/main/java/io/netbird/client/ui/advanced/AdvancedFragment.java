@@ -7,6 +7,7 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CompoundButton;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -34,8 +35,14 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
     private io.netbird.gomobile.android.Preferences goPreferences;
     private String configFilePath;
     private MDMRestrictions mdm = MDMRestrictions.EMPTY;
+    private AlertDialog reconnectionDialog;
 
     private void showReconnectionNeededWarningDialog() {
+        // One toggle can flip linked switches (ML-KEM turns strict off), each
+        // reporting the change: show a single dialog for them.
+        if (reconnectionDialog != null && reconnectionDialog.isShowing()) {
+            return;
+        }
         final View dialogView = getLayoutInflater().inflate(R.layout.dialog_simple_alert_message, null);
         final AlertDialog alertDialog = new AlertDialog.Builder(requireContext(), R.style.AlertDialogTheme)
                 .setView(dialogView)
@@ -43,7 +50,46 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
 
         ((TextView)dialogView.findViewById(R.id.txt_dialog)).setText(R.string.reconnectionNeededWarningMessage);
         dialogView.findViewById(R.id.btn_ok_dialog).setOnClickListener(v -> alertDialog.dismiss());
+        reconnectionDialog = alertDialog;
         alertDialog.show();
+    }
+
+    private void configureMLKEMSwitches(Context context) {
+        try {
+            binding.switchMlkem.setChecked(goPreferences.getMLKEMEnabled());
+            setStrictEnabled(binding.switchMlkem.isChecked());
+            // Shown even while ML-KEM is off: a profile can carry strict mode from
+            // the CLI, and it takes effect as soon as ML-KEM is turned on.
+            binding.switchMlkemStrict.setChecked(goPreferences.getMLKEMStrict());
+        } catch (Exception e) {
+            Log.e(LOGTAG, "Error getting ML-KEM settings", e);
+            Toast.makeText(context, getString(R.string.error_generic, e.toString()), Toast.LENGTH_SHORT).show();
+            binding.switchMlkem.setChecked(false);
+            setStrictEnabled(false);
+        }
+
+        binding.switchMlkem.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            goPreferences.setMLKEMEnabled(isChecked);
+            setStrictEnabled(isChecked);
+            if (isChecked && !rosenpassManaged()) {
+                binding.switchRosenpass.setChecked(false);
+            }
+            if (!isChecked && !strictManaged()) {
+                binding.switchMlkemStrict.setChecked(false);
+            }
+            commit();
+            showReconnectionNeededWarningDialog();
+        });
+
+        binding.layoutMlkem.setOnClickListener(v -> binding.switchMlkem.toggle());
+
+        binding.switchMlkemStrict.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            goPreferences.setMLKEMStrict(isChecked);
+            commit();
+            showReconnectionNeededWarningDialog();
+        });
+
+        binding.layoutMlkemStrict.setOnClickListener(v -> binding.switchMlkemStrict.toggle());
     }
 
     private void configureForceRelayConnectionSwitch(@NonNull Preferences preferences) {
@@ -101,6 +147,8 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
 
         Preferences preferences = new Preferences(inflater.getContext());
 
+        configureMLKEMSwitches(inflater.getContext());
+
         // Rosenpass settings
         try {
             binding.switchRosenpass.setChecked(goPreferences.getRosenpassEnabled());
@@ -119,6 +167,11 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
         binding.switchRosenpass.setOnCheckedChangeListener((buttonView, isChecked) -> {
             goPreferences.setRosenpassEnabled(isChecked);
             setPermissiveEnabled(isChecked);
+            // The engine skips Rosenpass while ML-KEM runs, so turning Rosenpass
+            // on turns ML-KEM off rather than leaving a switch that does nothing.
+            if (isChecked && !mlkemManaged()) {
+                binding.switchMlkem.setChecked(false);
+            }
             // Only when it is ours to drive: toggling a managed switch would fire
             // its listener and stage a write the policy is about to refuse.
             if (!isChecked && !permissiveManaged()) {
@@ -175,10 +228,24 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
         if (everything || mdm.mdm.preSharedKey) {
             MDMLock.lockControls(binding.presharedKey, binding.btnSave);
         }
+        lockRow(everything || mdm.mdm.mlkemEnabled,
+                binding.layoutMlkem, binding.switchMlkem);
+        lockRow(everything || mdm.mdm.mlkemStrict || mdm.mdm.mlkemForcedOff(),
+                binding.layoutMlkemStrict, binding.switchMlkemStrict);
         lockRow(everything || mdm.mdm.rosenpassEnabled,
                 binding.layoutRosenpas, binding.switchRosenpass);
-        lockRow(everything || mdm.mdm.rosenpassPermissive,
+        lockRow(everything || mdm.mdm.rosenpassPermissive || mdm.mdm.rosenpassForcedOff(),
                 binding.layoutRosenpassPermissive, binding.switchRosenpassPermissive);
+        // ML-KEM and Rosenpass cannot run together: the one a policy turns on
+        // leaves the other off, whatever this profile says.
+        if (mdm.mdm.rosenpassForcedOn) {
+            lockRowOff(binding.layoutMlkem, binding.switchMlkem);
+            lockRowOff(binding.layoutMlkemStrict, binding.switchMlkemStrict);
+        }
+        if (mdm.mdm.mlkemForcedOn) {
+            lockRowOff(binding.layoutRosenpas, binding.switchRosenpass);
+            lockRowOff(binding.layoutRosenpassPermissive, binding.switchRosenpassPermissive);
+        }
         lockRow(everything || mdm.mdm.allowServerSSH != null,
                 binding.layoutAllowSsh, binding.switchAllowSsh);
         lockRow(everything || mdm.mdm.disableClientRoutes,
@@ -216,6 +283,33 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
         if (managed) {
             MDMLock.lock(row, control);
         }
+    }
+
+    /** Shows a switch off and locks it, without staging a write for it. */
+    private void lockRowOff(View row, CompoundButton control) {
+        control.setOnCheckedChangeListener(null);
+        control.setChecked(false);
+        MDMLock.lock(row, control);
+    }
+
+    /** Strict mode follows ML-KEM, as Rosenpass permissive follows Rosenpass. */
+    private void setStrictEnabled(boolean enabled) {
+        binding.switchMlkemStrict.setEnabled(enabled && !strictManaged());
+    }
+
+    private boolean mlkemManaged() {
+        return mdm.features.disableUpdateSettings || mdm.mdm.mlkemEnabled
+                || mdm.mdm.rosenpassForcedOn;
+    }
+
+    private boolean strictManaged() {
+        return mdm.features.disableUpdateSettings || mdm.mdm.mlkemStrict
+                || mdm.mdm.rosenpassForcedOn;
+    }
+
+    private boolean rosenpassManaged() {
+        return mdm.features.disableUpdateSettings || mdm.mdm.rosenpassEnabled
+                || mdm.mdm.mlkemForcedOn;
     }
 
     /**
