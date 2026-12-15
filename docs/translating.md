@@ -32,7 +32,7 @@ These are the ways a translation *breaks the app* or the build.
 | Copy placeholders verbatim: `%s`, `%d`, `%1$s`, `%2$d` | Translate, drop or duplicate a placeholder |
 | Reorder numbered placeholders (`%1$s`, `%2$s`) freely to fit the sentence | Change the number inside a placeholder |
 | Keep `\n` line breaks and the `…` character | Replace `…` with three dots or remove it |
-| Escape apostrophes and double quotes as `\'` and `\"` | Leave a bare `'` or `"`, it breaks the build |
+| Type apostrophes and double quotes as plain `'` and `"`, Crowdin adds the escaping on export | Type `\'` or `\"` yourself, the backslash ends up doubled |
 | Keep `<b>…</b>` tags in strings that have them, around the matching words | Remove the tags or put them around a placeholder's neighbours only |
 
 Strings marked `translatable="false"` in the source (brand names, technical labels) do not appear on Crowdin and are never translated.
@@ -45,7 +45,7 @@ Fill in **every** form Crowdin shows, even when two forms read the same in your 
 
 ### Same as English
 
-Some strings are correctly identical to English in your language (for example "SSH" or a port number). Enter them as the translation anyway, so the file counts as complete.
+Some strings are correctly identical to English in your language (for example "Port" or "Cloud"). Enter them as the translation anyway, so the file counts as complete.
 
 ---
 
