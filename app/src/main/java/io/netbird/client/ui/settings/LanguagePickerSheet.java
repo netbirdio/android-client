@@ -24,6 +24,7 @@ public class LanguagePickerSheet extends AdaptiveSheetDialogFragment {
     // shown by their native names. An empty tag means "follow the OS language".
     private static final String[][] LANGUAGES = {
             {"en", "English (US)"},
+            {"uk", "Українська"},
             {"de", "Deutsch"},
             {"hu", "Magyar"},
             {"ru", "Русский"},
