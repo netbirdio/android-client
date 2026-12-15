@@ -1,0 +1,31 @@
+skip_untranslated_strings: true
+skip_untranslated_files: true
+import_eq_suggestions: true
+
+files:
+  - source: /app/src/main/res/values/strings.xml
+    translation: /app/src/main/res/values-%two_letters_code%/%original_file_name%
+    type: android
+    languages_mapping:
+      two_letters_code:
+        zh-CN: zh-rCN
+    excluded_target_languages:
+      - gl
+      - he
+      - ko
+      - pl
+      - uk
+      - zh-HK
+  - source: /tool/src/main/res/values/strings.xml
+    translation: /tool/src/main/res/values-%two_letters_code%/%original_file_name%
+    type: android
+    languages_mapping:
+      two_letters_code:
+        zh-CN: zh-rCN
+    excluded_target_languages:
+      - gl
+      - he
+      - ko
+      - pl
+      - uk
+      - zh-HK
