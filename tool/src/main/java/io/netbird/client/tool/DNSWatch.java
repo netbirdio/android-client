@@ -242,9 +242,14 @@ public class DNSWatch {
     }
 
     private void cancelPrivateDnsClear() {
+        boolean wasPending;
         synchronized (privateDnsLock) {
+            wasPending = privateDnsClearPending;
             privateDnsClearPending = false;
             privateDnsGeneration++;
+        }
+        if (wasPending) {
+            Log.d(LOGTAG, "private dns hostname kept, the clear is dropped");
         }
     }
 
@@ -294,11 +299,18 @@ public class DNSWatch {
         @Override
         public void onAvailable(@NonNull Network network) {
             super.onAvailable(network);
+            // The request follows one network at a time and reports no loss on a
+            // handover. A clear the previous network scheduled must not run
+            // against this one: its own first report comes next and starts a
+            // full delay if it carries no hostname either.
+            cancelPrivateDnsClear();
         }
 
         @Override
         public void onLost(@NonNull Network network) {
             super.onLost(network);
+            // No network is left to confirm the hostname is gone, so it stays.
+            cancelPrivateDnsClear();
         }
 
         @Override
