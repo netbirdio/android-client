@@ -53,6 +53,10 @@ public class VPNService extends android.net.VpnService {
     private ProfileManagerWrapper profileManager;
     // Written by IFace on the engine's thread, read on the TUN creator thread.
     private volatile TUNParameters currentTUNParameters;
+    // Guards the first write of currentTUNParameters together with the flag,
+    // so a renewal that finds no tunnel yet is neither lost nor left waiting.
+    private final Object tunParametersLock = new Object();
+    private boolean tunRenewalDeferred;
     private NetworkChangeNotifier notifier;
 
     private RouteChangeListener listener;
@@ -606,7 +610,7 @@ public class VPNService extends android.net.VpnService {
 
     private void recreateTUN(boolean force) {
         if (!engineRunner.isRunning()) return;
-        if (currentTUNParameters == null) return;
+        if (deferRenewalUntilFirstTUN()) return;
 
         // Pull the latest settings from the engine; the notification is only
         // a trigger and carries no state.
@@ -648,8 +652,35 @@ public class VPNService extends android.net.VpnService {
         }
     }
 
+    /**
+     * True while no tunnel has been built, when there is nothing to rebuild.
+     * The request is kept: the build in progress may have read its settings
+     * before the change that asked for this one, and nothing else would bring
+     * that tunnel up to date.
+     */
+    private boolean deferRenewalUntilFirstTUN() {
+        synchronized (tunParametersLock) {
+            if (currentTUNParameters != null) {
+                return false;
+            }
+            tunRenewalDeferred = true;
+            return true;
+        }
+    }
+
     public void setCurrentTUNParameters(TUNParameters currentTUNParameters) {
-        this.currentTUNParameters = currentTUNParameters;
+        boolean renew;
+        synchronized (tunParametersLock) {
+            this.currentTUNParameters = currentTUNParameters;
+            renew = tunRenewalDeferred;
+            tunRenewalDeferred = false;
+        }
+        if (renew) {
+            // Not forced: the renewal compares the tunnel just built with the
+            // current settings and rebuilds only when they differ.
+            Log.d(LOGTAG, "running the TUN renewal asked for before the first tunnel");
+            queueTUNRenewal(false);
+        }
     }
 
     /** The Private DNS hostname a tunnel build decides on, or null unless strict mode is on. */
