@@ -35,8 +35,14 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
     private io.netbird.gomobile.android.Preferences goPreferences;
     private String configFilePath;
     private MDMRestrictions mdm = MDMRestrictions.EMPTY;
+    private AlertDialog reconnectionDialog;
 
     private void showReconnectionNeededWarningDialog() {
+        // One toggle can flip linked switches (ML-KEM turns strict off), each
+        // reporting the change: show a single dialog for them.
+        if (reconnectionDialog != null && reconnectionDialog.isShowing()) {
+            return;
+        }
         final View dialogView = getLayoutInflater().inflate(R.layout.dialog_simple_alert_message, null);
         final AlertDialog alertDialog = new AlertDialog.Builder(requireContext(), R.style.AlertDialogTheme)
                 .setView(dialogView)
@@ -44,6 +50,7 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
 
         ((TextView)dialogView.findViewById(R.id.txt_dialog)).setText(R.string.reconnectionNeededWarningMessage);
         dialogView.findViewById(R.id.btn_ok_dialog).setOnClickListener(v -> alertDialog.dismiss());
+        reconnectionDialog = alertDialog;
         alertDialog.show();
     }
 
@@ -71,6 +78,7 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
                 binding.switchMlkemStrict.setChecked(false);
             }
             commit();
+            showReconnectionNeededWarningDialog();
         });
 
         binding.layoutMlkem.setOnClickListener(v -> binding.switchMlkem.toggle());
@@ -78,6 +86,7 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
         binding.switchMlkemStrict.setOnCheckedChangeListener((buttonView, isChecked) -> {
             goPreferences.setMLKEMStrict(isChecked);
             commit();
+            showReconnectionNeededWarningDialog();
         });
 
         binding.layoutMlkemStrict.setOnClickListener(v -> binding.switchMlkemStrict.toggle());
