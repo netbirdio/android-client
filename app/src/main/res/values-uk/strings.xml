@@ -169,10 +169,18 @@
     <string name="advanced_tracelog">Увімкнути трасувальний рівень логування (trace log).</string>
     <string name="troubleshoot_debug_bundle">Завантажити діагностичний пакет</string>
     <string name="troubleshoot_anonymize">Анонімізувати конфіденційні дані</string>
+    <string name="troubleshoot_anonymize_desc">Приховує IP-адреси, домени та інші конфіденційні дані.</string>
+    <string name="troubleshoot_anonymize_none">Вимкнено</string>
+    <string name="troubleshoot_anonymize_none_description">Усі дані залишаються читабельними. Діліться ними лише в межах вашої організації.</string>
+    <string name="troubleshoot_anonymize_default">Стандартний</string>
+    <string name="troubleshoot_anonymize_default_description">Приховує публічні IP-адреси та домени. Внутрішні адреси IPv4 та імена пірів залишаються читабельними для служби підтримки.</string>
+    <string name="troubleshoot_anonymize_strict">Суворий</string>
+    <string name="troubleshoot_anonymize_strict_description">Також приховує приватні, CGNAT- та link-local-адреси, імена пірів і ключі WireGuard. Використовуйте за межами вашої організації.</string>
     <string name="troubleshoot_section_logging">Логування</string>
     <string name="troubleshoot_section_debug_bundle">Діагностичний пакет</string>
     <string name="advanced_rosenpass">Увімкнути Rosenpass</string>
     <string name="advanced_rosenpass_permissive">Увімкнути режим сумісності Rosenpass (permissive mode).</string>
+    <string name="advanced_rosenpass_deprecated">Застаріло: підтримку Rosenpass може бути вилучено в одному з майбутніх випусків.</string>
     <string name="advanced_title_network_security">Мережа та безпека</string>
 
     <string name="advanced_disable_client_routes">Вимкнути клієнтські маршрути</string>
@@ -261,6 +269,9 @@
     <string name="error_config_path">Не вдалося отримати шлях до конфігурації: %s</string>
     <string name="troubleshoot_key_copied">Ключ діагностичного пакета скопійовано в буфер обміну</string>
     <string name="troubleshoot_bundle_failed">Не вдалося створити діагностичний пакет: %s</string>
+    <string name="troubleshoot_debug_bundle_file">Зберегти діагностичний пакет у файл</string>
+    <string name="troubleshoot_bundle_saved">Діагностичний пакет збережено</string>
+    <string name="troubleshoot_bundle_save_failed">Не вдалося зберегти діагностичний пакет: %s</string>
     <string name="settings_no_browser">Немає доступного браузера для відкриття %s</string>
     <string name="error_vpn_dialog_unavailable">Цей пристрій не може відобразити діалогове вікно дозволу VPN, тому підключення неможливо розпочати</string>
     <string name="session_extended">Сесію продовжено</string>
@@ -299,4 +310,9 @@
     <string name="split_tunneling_empty_include_warning">Не вибрано жодного додатка, тому всі додатки продовжують використовувати VPN. Виберіть хоча б один.</string>
     <string name="split_tunneling_always_excluded">Завжди виключено з VPN</string>
     <string name="split_tunneling_never_included">Не може використовувати VPN</string>
+    <string name="mdm_managed_by_organization">Керується вашою організацією</string>
+    <string name="mdm_managed_setting">Це налаштування керується вашою організацією і не може бути змінене.</string>
+    <string name="mdm_managed_setting_keys">Це налаштування керується вашою організацією і не може бути змінене. (%s)</string>
+    <string name="mdm_routes_managed">Мережеві маршрути керуються вашою організацією</string>
+    <string name="mdm_policy_applied">Конфігурацію NetBird оновлено відповідно до політики вашої організації.</string>
 </resources>
