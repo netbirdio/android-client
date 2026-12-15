@@ -1,5 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="service_name">NetBird</string>
     <string name="fg_notification_channel_name">Служба NetBird</string>
     <string name="fg_notification_connected">Підключено</string>
     <string name="session_notification_channel_name">Завершення сесії</string>
@@ -15,21 +15,18 @@
     <string name="fg_notification_error">Помилка</string>
     <string name="fg_notification_session_expired">Сесію завершено</string>
     <string name="fg_notification_session_expires_soon">Сесія закінчується менше ніж за хвилину</string>
-
     <plurals name="fg_notification_session_expires_minutes">
         <item quantity="one">Сесія закінчується через %1$d хвилину</item>
         <item quantity="few">Сесія закінчується через %1$d хвилини</item>
         <item quantity="many">Сесія закінчується через %1$d хвилин</item>
         <item quantity="other">Сесія закінчується через %1$d хвилин</item>
     </plurals>
-
     <plurals name="fg_notification_session_expires_hours">
         <item quantity="one">Сесія закінчується через %1$d годину</item>
         <item quantity="few">Сесія закінчується через %1$d години</item>
         <item quantity="many">Сесія закінчується через %1$d годин</item>
         <item quantity="other">Сесія закінчується через %1$d годин</item>
     </plurals>
-
     <plurals name="fg_notification_session_expires_days">
         <item quantity="one">Сесія закінчується через %1$d день</item>
         <item quantity="few">Сесія закінчується через %1$d дні</item>
