@@ -367,6 +367,10 @@
     <string name="file_drop_secret_title">Secret text</string>
     <string name="file_drop_secret_unavailable">Secret text, no longer available</string>
     <string name="file_drop_secret_send">Send as secret</string>
+    <string name="file_drop_secret_mask" translatable="false">••••••••••••</string>
+    <string name="file_drop_text_dialog_title">Text</string>
+    <string name="file_drop_show">Show</string>
+    <string name="file_drop_hide">Hide</string>
     <string name="file_drop_title_more">%1$s +%2$d more</string>
     <plurals name="file_drop_file_count">
         <item quantity="one">%1$d file</item>

@@ -34,10 +34,8 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 import io.netbird.client.R;
 import io.netbird.client.databinding.FragmentFileDropBinding;
@@ -62,9 +60,6 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
     private final TransfersAdapter adapter = new TransfersAdapter();
     private List<FileDropManager.Transfer> allTransfers = new ArrayList<>();
     private String query = "";
-    // Secret texts the user unmasked, by transfer id. Kept only for the life of
-    // the view, so a secret is masked again whenever the screen comes back.
-    private final Set<String> revealed = new HashSet<>();
 
     // The manager notifies from its own executor, so every update is posted
     // back to the view before it touches the adapter.
@@ -172,7 +167,7 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
         if (transfer.peerName().toLowerCase(locale).contains(query)) {
             return true;
         }
-        if (transfer.isText() && !isMasked(transfer)
+        if (transfer.isText() && !transfer.secret()
                 && transfer.text().toLowerCase(locale).contains(query)) {
             return true;
         }
@@ -526,16 +521,15 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
             boolean openable = !transfer.outgoing()
                     && transfer.state() == Android.FileDropStateCompleted
                     && !transfer.deliveredPaths().isEmpty();
-            boolean revealable = transfer.isText() && transfer.secret()
-                    && !transfer.text().isEmpty();
+            boolean readable = transfer.isText() && !transfer.text().isEmpty();
             if (openable) {
                 binding.getRoot().setOnClickListener(v -> open(transfer));
-            } else if (revealable) {
-                binding.getRoot().setOnClickListener(v -> toggleReveal(transfer));
+            } else if (readable) {
+                binding.getRoot().setOnClickListener(v -> showText(transfer));
             } else {
                 binding.getRoot().setOnClickListener(null);
             }
-            binding.getRoot().setClickable(openable || revealable);
+            binding.getRoot().setClickable(openable || readable);
 
             binding.getRoot().setOnLongClickListener(v -> {
                 confirmStopOrDelete(transfer);
@@ -611,15 +605,55 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
     }
 
     /**
-     * A text snippet reads as the quoted text, a secret one as a placeholder
-     * until revealed; files read as their top-level names.
+     * Shows a text in full, which the one-line row title cannot. A secret one
+     * opens masked and is shown only on request, as on the desktop.
+     */
+    @SuppressLint("InflateParams")
+    private void showText(FileDropManager.Transfer transfer) {
+        View view = LayoutInflater.from(requireContext())
+                .inflate(R.layout.dialog_file_drop_text, null);
+
+        ((TextView) view.findViewById(R.id.text_drop_title)).setText(transfer.secret()
+                ? R.string.file_drop_secret_title
+                : R.string.file_drop_text_dialog_title);
+        ((TextView) view.findViewById(R.id.text_drop_peer)).setText(getString(transfer.outgoing()
+                        ? R.string.file_drop_direction_sent
+                        : R.string.file_drop_direction_received,
+                transfer.peerName()));
+
+        TextView body = view.findViewById(R.id.text_drop_body);
+        MaterialButton toggle = view.findViewById(R.id.btn_drop_reveal);
+        boolean[] shown = {!transfer.secret()};
+        Runnable paint = () -> {
+            body.setText(shown[0] ? transfer.text() : getString(R.string.file_drop_secret_mask));
+            body.setTextIsSelectable(shown[0]);
+            toggle.setText(shown[0] ? R.string.file_drop_hide : R.string.file_drop_show);
+        };
+        toggle.setVisibility(transfer.secret() ? View.VISIBLE : View.GONE);
+        toggle.setOnClickListener(v -> {
+            shown[0] = !shown[0];
+            paint.run();
+        });
+        paint.run();
+
+        AlertDialog dialog = new AlertDialog.Builder(requireContext(), R.style.AlertDialogTheme)
+                .setView(view)
+                .create();
+        view.findViewById(R.id.btn_drop_copy).setOnClickListener(v -> copy(transfer));
+        view.findViewById(R.id.btn_drop_close).setOnClickListener(v -> dialog.dismiss());
+        dialog.show();
+    }
+
+    /**
+     * A text snippet reads as the quoted text, a secret one as a placeholder;
+     * files read as their top-level names.
      */
     private String title(FileDropManager.Transfer transfer) {
         if (transfer.isText()) {
             if (transfer.isSecretGone()) {
                 return getString(R.string.file_drop_secret_unavailable);
             }
-            if (isMasked(transfer)) {
+            if (transfer.secret()) {
                 return getString(R.string.file_drop_secret_title);
             }
             return getString(R.string.file_drop_text_title, transfer.text());
@@ -630,17 +664,6 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
             return getString(R.string.file_drop_title_more, names, more);
         }
         return names;
-    }
-
-    private boolean isMasked(FileDropManager.Transfer transfer) {
-        return transfer.secret() && !revealed.contains(transfer.id());
-    }
-
-    private void toggleReveal(FileDropManager.Transfer transfer) {
-        if (!revealed.remove(transfer.id())) {
-            revealed.add(transfer.id());
-        }
-        render();
     }
 
     private static String formatSize(long bytes) {
