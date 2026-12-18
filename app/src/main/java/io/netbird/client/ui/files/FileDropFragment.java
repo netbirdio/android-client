@@ -464,7 +464,7 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
             binding.offerLabel.setText(transfer.isText()
                     ? title(transfer)
                     : getString(R.string.file_drop_offer_label,
-                            title(transfer), formatSize(transfer.totalSize())));
+                            title(transfer), sizeLabel(transfer)));
             binding.offerSubtitle.setText(
                     getString(R.string.file_drop_offer_subtitle, transfer.peerName()));
 
@@ -546,12 +546,7 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
             if (transfer.isText()) {
                 return time;
             }
-            String size = formatSize(transfer.totalSize());
-            if (Android.FileDropKindFiles.equals(transfer.kind())) {
-                int count = (int) transfer.fileCount();
-                size = getResources().getQuantityString(R.plurals.file_drop_file_count, count, count)
-                        + " · " + size;
-            }
+            String size = sizeLabel(transfer);
             return time.isEmpty() ? size : time + " · " + size;
         }
     }
@@ -664,6 +659,17 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
             return getString(R.string.file_drop_title_more, names, more);
         }
         return names;
+    }
+
+    /** "214 MB", with the file count in front when the transfer is a set of files. */
+    private String sizeLabel(FileDropManager.Transfer transfer) {
+        String size = formatSize(transfer.totalSize());
+        if (!Android.FileDropKindFiles.equals(transfer.kind())) {
+            return size;
+        }
+        int count = (int) transfer.fileCount();
+        return getResources().getQuantityString(R.plurals.file_drop_file_count, count, count)
+                + " · " + size;
     }
 
     private static String formatSize(long bytes) {

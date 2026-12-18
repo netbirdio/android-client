@@ -442,16 +442,19 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
     }
 
     /**
-     * A file drop notification opens the app on the Files view. The bottom
-     * navigation does the switch, so a sub-screen left open is unwound the way
-     * a tap on the tab would.
+     * Shows the Files view. The bottom navigation does the switch, so a
+     * sub-screen left open is unwound the way a tap on the tab would.
      */
+    public void openFiles() {
+        new ViewModelProvider(this).get(AppsViewModel.class).requestFiles();
+        ((NavigationBarView) binding.bottomNav).setSelectedItemId(R.id.nav_apps);
+    }
+
     private void handleFilesIntent(Intent intent) {
         if (intent == null || !FileDropNotification.ACTION_OPEN_FILES.equals(intent.getAction())) {
             return;
         }
-        new ViewModelProvider(this).get(AppsViewModel.class).requestFiles();
-        ((NavigationBarView) binding.bottomNav).setSelectedItemId(R.id.nav_apps);
+        openFiles();
     }
 
     // The persistent notification's "Extend session" action lands here; the

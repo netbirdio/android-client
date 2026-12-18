@@ -184,9 +184,14 @@ public class FileDropManager {
             String names = String.join(", ", entries);
             long more = entryCount - entries.size();
             if (more > 0) {
-                return context.getString(R.string.file_drop_label_more, names, more);
+                names = context.getString(R.string.file_drop_label_more, names, more);
             }
-            return names;
+            if (!Android.FileDropKindFiles.equals(kind)) {
+                return names;
+            }
+            int count = (int) fileCount;
+            return context.getString(R.string.file_drop_label_count, names,
+                    context.getResources().getQuantityString(R.plurals.file_drop_label_files, count, count));
         }
     }
 

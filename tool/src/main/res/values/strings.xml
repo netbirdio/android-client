@@ -21,6 +21,11 @@
     <string name="file_drop_label_text">“%1$s”</string>
     <string name="file_drop_label_secret">Secret text</string>
     <string name="file_drop_label_more">%1$s +%2$d more</string>
+    <string name="file_drop_label_count">%1$s (%2$s)</string>
+    <plurals name="file_drop_label_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
     <string name="fg_notification_connecting">Connecting…</string>
     <string name="fg_notification_disconnected">Disconnected</string>
     <string name="fg_notification_no_network">No network available</string>

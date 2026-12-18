@@ -370,6 +370,12 @@
     <string name="file_drop_secret_mask" translatable="false">••••••••••••</string>
     <string name="file_drop_text_dialog_title">Text</string>
     <string name="file_drop_show">Show</string>
+    <plurals name="file_drop_home_offers">
+        <item quantity="one">%1$d incoming offer</item>
+        <item quantity="other">%1$d incoming offers</item>
+    </plurals>
+    <string name="file_drop_home_offer_from">%1$s wants to send %2$s</string>
+    <string name="file_drop_home_review">Tap to review</string>
     <string name="file_drop_hide">Hide</string>
     <string name="file_drop_title_more">%1$s +%2$d more</string>
     <plurals name="file_drop_file_count">
