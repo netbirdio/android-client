@@ -196,6 +196,10 @@ public class ShareTargetActivity extends AppCompatActivity {
             binding.shareTitle.setText(R.string.file_drop_share_text_title);
             binding.shareSubtitle.setText(sharedText);
             binding.shareSecret.setVisibility(View.VISIBLE);
+            binding.shareSecret.setOnCheckedChangeListener((button, secret) ->
+                    binding.shareSubtitle.setText(secret
+                            ? getString(R.string.file_drop_secret_title)
+                            : sharedText));
             return;
         }
 
