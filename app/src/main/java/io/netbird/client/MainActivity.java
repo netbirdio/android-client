@@ -936,18 +936,22 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
     }
 
     private void showVpnPermissionBlockedDialog() {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.error_vpn_permission_required)
-                .setMessage(R.string.dialog_vpn_permission_blocked_desc)
-                .setPositiveButton(R.string.btn_vpn_settings, (dialog, which) -> {
-                    try {
-                        startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));
-                    } catch (ActivityNotFoundException e) {
-                        Log.e(LOGTAG, "VPN settings screen is not available on this device", e);
-                    }
-                })
-                .setNegativeButton(R.string.btn_close, null)
-                .show();
+        final View dialogView = getLayoutInflater().inflate(R.layout.dialog_vpn_permission_blocked, null);
+        final AlertDialog alertDialog = new AlertDialog.Builder(this, R.style.AlertDialogTheme)
+                .setView(dialogView)
+                .create();
+
+        dialogView.findViewById(R.id.btn_cancel_dialog).setOnClickListener(v -> alertDialog.dismiss());
+        dialogView.findViewById(R.id.btn_ok_dialog).setOnClickListener(v -> {
+            alertDialog.dismiss();
+            try {
+                startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));
+            } catch (ActivityNotFoundException e) {
+                Log.e(LOGTAG, "VPN settings screen is not available on this device", e);
+            }
+        });
+
+        alertDialog.show();
     }
 
     /** Maps a gomobile ClientState value to a readable name for logging. */
