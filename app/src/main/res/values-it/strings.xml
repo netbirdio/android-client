@@ -1,6 +1,4 @@
 <resources>
-    <string name="app_name">NetBird</string>
-    <string name="quick_settings_tile_label">NetBird</string>
 
     <string name="menu_advanced">Avanzate</string>
     <string name="menu_about">Informazioni</string>
@@ -17,7 +15,6 @@
     <string name="bottom_nav_peers">Peer</string>
     <string name="bottom_nav_networks">Risorse</string>
     <string name="bottom_nav_files">File</string>
-    <string name="bottom_nav_ssh">SSH</string>
     <string name="bottom_nav_apps">App</string>
     <string name="bottom_nav_settings">Impostazioni</string>
 
@@ -35,7 +32,6 @@
     <string name="main_desc_logo">Logo NetBird</string>
     <string name="main_desc_copy">Copia negli appunti</string>
     <string name="main_copied">Copiato</string>
-    <string name="main_value_empty">–</string>
 
     <string name="fragment_firstinstall_continue">Continua</string>
     <string name="firstinstall_setup_description">Tocchi Continua per NetBird Cloud, oppure scelga Self-hosted per un proprio server</string>
@@ -54,7 +50,6 @@
     <string name="btn_close">Chiudi</string>
     <string name="peers_connected"><![CDATA[<b>%1$d</b> <b>di</b> <b>%2$d</b> peer connessi]]></string>
     <string name="peers_hint_search_peers">Cerca peer</string>
-    <string name="peers_action_ssh">SSH</string>
     <string name="peer_filter_all">Tutti</string>
     <string name="peer_filter_idle">Inattivo</string>
     <string name="peer_filter_connecting">Connessione</string>
@@ -77,7 +72,6 @@
     <string name="peer_detail_netbird_ipv6">IPv6 NetBird</string>
     <string name="peer_detail_connection">Connessione</string>
     <string name="peer_detail_connection_relayed">Tramite relay</string>
-    <string name="peer_detail_connection_p2p">P2P</string>
     <string name="peer_detail_relay_address">Relay</string>
     <string name="peer_detail_latency">Latenza</string>
     <string name="peer_detail_latency_value">%1$d ms</string>
@@ -89,10 +83,8 @@
     <string name="peer_detail_networks">Risorse</string>
     <string name="peer_detail_local_ice">ICE locale</string>
     <string name="peer_detail_remote_ice">ICE remoto</string>
-    <string name="peer_detail_ice_with_type">%1$s (%2$s)</string>
     <string name="peer_detail_public_key">Chiave pubblica</string>
     <string name="peer_detail_just_now">Proprio ora</string>
-    <string name="peer_detail_unknown">-</string>
     <string name="peer_detail_yes">Sì</string>
     <string name="peer_detail_no">No</string>
 
@@ -102,7 +94,6 @@
     <string name="networks_desc_exit_node">nodo di uscita</string>
 
     <string name="change_server_setup_key">Aggiungi questo dispositivo con una chiave di configurazione</string>
-    <string name="change_server_setup_key_hint">"0EF79C2F-DEE1-419B-BFC8-1BF529332998"</string>
     <string name="change_server_error_invalid_setup_key">Formato della chiave di configurazione non valido</string>
 
 
@@ -110,7 +101,6 @@
 
 
     <string name="advanced_section_presharedkey">Chiave pre-condivisa</string>
-    <string name="advanced_section_rosenpass">Rosenpass</string>
     <string name="advanced_section_appearance">Aspetto</string>
     <string name="advanced_details">Comunicherà solo con i peer che usano la stessa chiave.</string>
     <string name="advanced_hint">Aggiungi una chiave pre-condivisa</string>
@@ -257,8 +247,6 @@
     <string name="ssh_dialog_host_required">Inserisci un host</string>
     <string name="ssh_dialog_port">Porta</string>
     <string name="ssh_dialog_port_invalid">Inserisci una porta tra 1 e 65535</string>
-    <string name="ssh_dialog_port_default">22</string>
-    <string name="ssh_dialog_port_default_peer">22</string>
     <string name="ssh_dialog_password">Password</string>
     <string name="ssh_password_prompt_title">Password richiesta</string>
     <string name="ssh_dialog_connect">Connetti</string>

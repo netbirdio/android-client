@@ -1,6 +1,4 @@
 <resources>
-    <string name="app_name">NetBird</string>
-    <string name="quick_settings_tile_label">NetBird</string>
 
     <string name="menu_advanced">高级</string>
     <string name="menu_about">关于</string>
@@ -17,7 +15,6 @@
     <string name="bottom_nav_peers">对等节点</string>
     <string name="bottom_nav_networks">资源</string>
     <string name="bottom_nav_files">文件</string>
-    <string name="bottom_nav_ssh">SSH</string>
     <string name="bottom_nav_apps">应用</string>
     <string name="bottom_nav_settings">设置</string>
 
@@ -35,7 +32,6 @@
     <string name="main_desc_logo">NetBird 徽标</string>
     <string name="main_desc_copy">复制到剪贴板</string>
     <string name="main_copied">已复制</string>
-    <string name="main_value_empty">–</string>
 
     <string name="fragment_firstinstall_continue">继续</string>
     <string name="firstinstall_setup_description">点按“继续”以使用 NetBird Cloud；若要使用自己的服务器，请选择“自托管”</string>
@@ -54,7 +50,6 @@
     <string name="btn_close">关闭</string>
     <string name="peers_connected"><![CDATA[<b>%2$d</b> 个对等节点中已连接 <b>%1$d</b> 个]]></string>
     <string name="peers_hint_search_peers">搜索对等节点</string>
-    <string name="peers_action_ssh">SSH</string>
     <string name="peer_filter_all">全部</string>
     <string name="peer_filter_idle">空闲</string>
     <string name="peer_filter_connecting">正在连接</string>
@@ -77,7 +72,6 @@
     <string name="peer_detail_netbird_ipv6">NetBird IPv6</string>
     <string name="peer_detail_connection">连接</string>
     <string name="peer_detail_connection_relayed">经中继</string>
-    <string name="peer_detail_connection_p2p">P2P</string>
     <string name="peer_detail_relay_address">中继</string>
     <string name="peer_detail_latency">延迟</string>
     <string name="peer_detail_latency_value">%1$d ms</string>
@@ -89,10 +83,8 @@
     <string name="peer_detail_networks">资源</string>
     <string name="peer_detail_local_ice">本地 ICE</string>
     <string name="peer_detail_remote_ice">远程 ICE</string>
-    <string name="peer_detail_ice_with_type">%1$s (%2$s)</string>
     <string name="peer_detail_public_key">公钥</string>
     <string name="peer_detail_just_now">刚刚</string>
-    <string name="peer_detail_unknown">-</string>
     <string name="peer_detail_yes">是</string>
     <string name="peer_detail_no">否</string>
 
@@ -102,7 +94,6 @@
     <string name="networks_desc_exit_node">出口节点</string>
 
     <string name="change_server_setup_key">使用设置密钥添加此设备</string>
-    <string name="change_server_setup_key_hint">"0EF79C2F-DEE1-419B-BFC8-1BF529332998"</string>
     <string name="change_server_error_invalid_setup_key">设置密钥格式无效</string>
 
 
@@ -110,7 +101,6 @@
 
 
     <string name="advanced_section_presharedkey">预共享密钥</string>
-    <string name="advanced_section_rosenpass">Rosenpass</string>
     <string name="advanced_section_appearance">外观</string>
     <string name="advanced_details">您将只能与使用相同密钥的对等节点通信。</string>
     <string name="advanced_hint">添加预共享密钥</string>
@@ -254,8 +244,6 @@
     <string name="ssh_dialog_host_required">请输入主机</string>
     <string name="ssh_dialog_port">端口</string>
     <string name="ssh_dialog_port_invalid">请输入 1 到 65535 之间的端口</string>
-    <string name="ssh_dialog_port_default">22</string>
-    <string name="ssh_dialog_port_default_peer">22</string>
     <string name="ssh_dialog_password">密码</string>
     <string name="ssh_password_prompt_title">需要密码</string>
     <string name="ssh_dialog_connect">连接</string>

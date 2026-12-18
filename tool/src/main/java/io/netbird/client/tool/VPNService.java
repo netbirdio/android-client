@@ -70,7 +70,12 @@ public class VPNService extends android.net.VpnService {
     // than anything that just happened. See onFileDropTransfers.
     private final AtomicBoolean fileDropHistorySeeded = new AtomicBoolean();
     private ProfileManagerWrapper profileManager;
-    private TUNParameters currentTUNParameters;
+    // Written by IFace on the engine's thread, read on the TUN creator thread.
+    private volatile TUNParameters currentTUNParameters;
+    // Guards the first write of currentTUNParameters together with the flag,
+    // so a renewal that finds no tunnel yet is neither lost nor left waiting.
+    private final Object tunParametersLock = new Object();
+    private boolean tunRenewalDeferred;
     private NetworkChangeNotifier notifier;
 
     private RouteChangeListener listener;
@@ -108,6 +113,10 @@ public class VPNService extends android.net.VpnService {
 
         engineRunner = new EngineRunner(this, notifier, tunAdapter, iFaceDiscover, versionName,
                 preferences.isTraceLogEnabled(), Version.isDebuggable(this), profileManager);
+
+        // Only a trigger: recreateTUN rebuilds when the resolver decision differs
+        // from the one the current tunnel was built with.
+        engineRunner.setPrivateDnsObserver(() -> queueTUNRenewal(false));
 
         // Session tracking lives here, in the service — the Android analogue
         // of the desktop daemon — so warnings and the expired notification
@@ -702,7 +711,7 @@ public class VPNService extends android.net.VpnService {
 
     private void recreateTUN(boolean force) {
         if (!engineRunner.isRunning()) return;
-        if (currentTUNParameters == null) return;
+        if (deferRenewalUntilFirstTUN()) return;
 
         // Pull the latest settings from the engine; the notification is only
         // a trigger and carries no state.
@@ -711,10 +720,18 @@ public class VPNService extends android.net.VpnService {
 
         String routes = settings.getRoutes();
         String searchDomains = settings.getSearchDomains();
+        // Read currentTUNParameters again here, not from a copy taken earlier: while
+        // an engine starts, getTunSettings waits for it, and the field then holds
+        // the tunnel that start built rather than the previous run's.
+        boolean resolverChanged = currentTUNParameters.tunnelResolverAdded
+                != DNSWatch.shouldAddTunnelResolver(currentTUNParameters.dns, privateDnsServerName());
         // A changed app filter leaves routes and search domains untouched, so the
         // usual guard would skip the very rebuild that applies it.
-        if (!force && !currentTUNParameters.didChange(routes, searchDomains)) {
+        if (!force && !resolverChanged && !currentTUNParameters.didChange(routes, searchDomains)) {
             return;
+        }
+        if (resolverChanged) {
+            Log.d(LOGTAG, "private dns changed the tunnel resolver decision, rebuilding the tunnel");
         }
 
         var iface = new IFace(VPNService.this);
@@ -736,7 +753,39 @@ public class VPNService extends android.net.VpnService {
         }
     }
 
+    /**
+     * True while no tunnel has been built, when there is nothing to rebuild.
+     * The request is kept: the build in progress may have read its settings
+     * before the change that asked for this one, and nothing else would bring
+     * that tunnel up to date.
+     */
+    private boolean deferRenewalUntilFirstTUN() {
+        synchronized (tunParametersLock) {
+            if (currentTUNParameters != null) {
+                return false;
+            }
+            tunRenewalDeferred = true;
+            return true;
+        }
+    }
+
     public void setCurrentTUNParameters(TUNParameters currentTUNParameters) {
-        this.currentTUNParameters = currentTUNParameters;
+        boolean renew;
+        synchronized (tunParametersLock) {
+            this.currentTUNParameters = currentTUNParameters;
+            renew = tunRenewalDeferred;
+            tunRenewalDeferred = false;
+        }
+        if (renew) {
+            // Not forced: the renewal compares the tunnel just built with the
+            // current settings and rebuilds only when they differ.
+            Log.d(LOGTAG, "running the TUN renewal asked for before the first tunnel");
+            queueTUNRenewal(false);
+        }
+    }
+
+    /** The Private DNS hostname a tunnel build decides on, or null unless strict mode is on. */
+    String privateDnsServerName() {
+        return engineRunner.privateDnsServerName();
     }
 }

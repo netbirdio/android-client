@@ -1,18 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- This drawable defines how UI elements look when focused (selected with TV remote) -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- When the button is focused (selected with remote), show WHITE border -->
+    <!-- When focused (selected with remote), tint the view so the focus shows in both themes -->
     <item android:state_focused="true">
         <shape android:shape="rectangle">
-            <solid android:color="@android:color/transparent" />
-            <stroke
-                android:width="3dp"
-                android:color="@color/white" />
+            <solid android:color="@color/nb_focus_tint" />
             <corners android:radius="2dp" />
         </shape>
     </item>
     
-    <!-- Default state (not focused) - no border -->
+    <!-- Default state (not focused) - no tint -->
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@android:color/transparent" />

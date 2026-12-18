@@ -1,6 +1,4 @@
 <resources>
-    <string name="app_name">NetBird</string>
-    <string name="quick_settings_tile_label">NetBird</string>
 
     <string name="menu_advanced">Speciális</string>
     <string name="menu_about">Névjegy</string>
@@ -17,7 +15,6 @@
     <string name="bottom_nav_peers">Peerek</string>
     <string name="bottom_nav_networks">Erőforrások</string>
     <string name="bottom_nav_files">Fájlok</string>
-    <string name="bottom_nav_ssh">SSH</string>
     <string name="bottom_nav_apps">Appok</string>
     <string name="bottom_nav_settings">Beállítások</string>
 
@@ -35,7 +32,6 @@
     <string name="main_desc_logo">NetBird logó</string>
     <string name="main_desc_copy">Másolás a vágólapra</string>
     <string name="main_copied">Másolva</string>
-    <string name="main_value_empty">–</string>
 
     <string name="fragment_firstinstall_continue">Folytatás</string>
     <string name="firstinstall_setup_description">Koppintson a Folytatás gombra a NetBird Cloudhoz, vagy válassza a „Saját üzemeltetésű” lehetőséget a saját szerveréhez</string>
@@ -54,7 +50,6 @@
     <string name="btn_close">Bezárás</string>
     <string name="peers_connected"><![CDATA[<b>%1$d</b> / <b>%2$d</b> Peer csatlakoztatva]]></string>
     <string name="peers_hint_search_peers">Peerek keresése</string>
-    <string name="peers_action_ssh">SSH</string>
     <string name="peer_filter_all">Összes</string>
     <string name="peer_filter_idle">Tétlen</string>
     <string name="peer_filter_connecting">Csatlakozás</string>
@@ -77,7 +72,6 @@
     <string name="peer_detail_netbird_ipv6">NetBird IPv6</string>
     <string name="peer_detail_connection">Kapcsolat</string>
     <string name="peer_detail_connection_relayed">Relayed</string>
-    <string name="peer_detail_connection_p2p">P2P</string>
     <string name="peer_detail_relay_address">Relay</string>
     <string name="peer_detail_latency">Késleltetés</string>
     <string name="peer_detail_latency_value">%1$d ms</string>
@@ -89,10 +83,8 @@
     <string name="peer_detail_networks">Erőforrások</string>
     <string name="peer_detail_local_ice">Helyi ICE</string>
     <string name="peer_detail_remote_ice">Távoli ICE</string>
-    <string name="peer_detail_ice_with_type">%1$s (%2$s)</string>
     <string name="peer_detail_public_key">Nyilvános kulcs</string>
     <string name="peer_detail_just_now">Épp most</string>
-    <string name="peer_detail_unknown">-</string>
     <string name="peer_detail_yes">Igen</string>
     <string name="peer_detail_no">Nem</string>
 
@@ -102,7 +94,6 @@
     <string name="networks_desc_exit_node">exit node</string>
 
     <string name="change_server_setup_key">Eszköz hozzáadása telepítőkulccsal</string>
-    <string name="change_server_setup_key_hint">"0EF79C2F-DEE1-419B-BFC8-1BF529332998"</string>
     <string name="change_server_error_invalid_setup_key">Érvénytelen telepítőkulcs-formátum</string>
 
 
@@ -110,7 +101,6 @@
 
 
     <string name="advanced_section_presharedkey">Pre-shared kulcs</string>
-    <string name="advanced_section_rosenpass">Rosenpass</string>
     <string name="advanced_section_appearance">Megjelenés</string>
     <string name="advanced_details">Csak olyan Peerekkel kommunikál, akik ugyanazt a kulcsot használják.</string>
     <string name="advanced_hint">Pre-shared kulcs hozzáadása</string>
@@ -254,8 +244,6 @@
     <string name="ssh_dialog_host_required">Adjon meg egy kiszolgálót</string>
     <string name="ssh_dialog_port">Port</string>
     <string name="ssh_dialog_port_invalid">Adjon meg egy portot 1 és 65535 között</string>
-    <string name="ssh_dialog_port_default">22</string>
-    <string name="ssh_dialog_port_default_peer">22</string>
     <string name="ssh_dialog_password">Jelszó</string>
     <string name="ssh_password_prompt_title">Jelszó szükséges</string>
     <string name="ssh_dialog_connect">Csatlakozás</string>

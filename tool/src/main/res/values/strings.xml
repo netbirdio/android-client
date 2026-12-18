@@ -1,5 +1,5 @@
 <resources>
-    <string name="service_name">NetBird</string>
+    <string name="service_name" translatable="false">NetBird</string>
     <string name="fg_notification_channel_name">NetBird service</string>
     <string name="fg_notification_connected">Connected</string>
     <string name="session_notification_channel_name">Session expiry</string>

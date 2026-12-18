@@ -11,4 +11,13 @@
             <solid android:color="@color/nb_gray_bg" />
         </shape>
     </item>
+    <item>
+        <selector>
+            <item android:state_focused="true">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/nb_focus_tint" />
+                </shape>
+            </item>
+        </selector>
+    </item>
 </ripple>

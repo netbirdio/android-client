@@ -8,4 +8,5 @@
             <solid android:color="@android:color/white" />
         </shape>
     </item>
+    <item android:drawable="@drawable/focus_highlight" />
 </ripple>
