@@ -24,6 +24,9 @@ import io.netbird.client.tool.R;
  */
 public class FileDropNotification {
 
+    /** Opens the app on the Files view; the main activity handles it. */
+    public static final String ACTION_OPEN_FILES = "io.netbird.client.action.OPEN_FILES";
+
     private static final String LOGTAG = "FileDropNotification";
     private static final String CHANNEL_ID = "netbird_file_drop";
     private static final int NOTIFICATION_ID_BASE = 200;
@@ -46,6 +49,7 @@ public class FileDropNotification {
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(openFilesIntent())
                 .setAutoCancel(true)
                 .addAction(0, context.getString(R.string.file_drop_notification_decline),
                         actionIntent(FileDropActionReceiver.ACTION_DECLINE, transfer.id()))
@@ -81,6 +85,7 @@ public class FileDropNotification {
                                 : R.string.file_drop_notification_receiving_from,
                         transfer.peerName()))
                 .setProgress(100, percent, transfer.totalSize() <= 0)
+                .setContentIntent(openFilesIntent())
                 .setOngoing(true)
                 .setOnlyAlertOnce(true);
 
@@ -110,6 +115,7 @@ public class FileDropNotification {
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
+                .setContentIntent(openFilesIntent())
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
                 .build();
@@ -135,6 +141,18 @@ public class FileDropNotification {
                 context.getString(R.string.file_drop_notification_channel_name),
                 NotificationManager.IMPORTANCE_HIGH);
         manager.createNotificationChannel(channel);
+    }
+
+    /**
+     * Brings the app up on the Files view. The activity lives in the app
+     * module, which this one cannot see, so it is named rather than referenced.
+     */
+    private PendingIntent openFilesIntent() {
+        Intent intent = new Intent(ACTION_OPEN_FILES);
+        intent.setClassName(context.getPackageName(), "io.netbird.client.MainActivity");
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        return PendingIntent.getActivity(context, 0, intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private PendingIntent actionIntent(String action, String transferId) {

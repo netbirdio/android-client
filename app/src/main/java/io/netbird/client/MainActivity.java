@@ -42,6 +42,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.NavController;
 import androidx.navigation.NavDestination;
 import androidx.navigation.Navigation;
@@ -61,6 +62,8 @@ import io.netbird.client.tool.VPNService;
 import io.netbird.client.ui.DialogFragments;
 import io.netbird.client.ui.PreferenceUI;
 import io.netbird.client.tool.files.FileDropManager;
+import io.netbird.client.tool.files.FileDropNotification;
+import io.netbird.client.ui.apps.AppsViewModel;
 import io.netbird.client.ui.ssh.SshSessionManager;
 import io.netbird.gomobile.android.Android;
 import io.netbird.gomobile.android.ConnectionListener;
@@ -408,6 +411,11 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
 
         requestNotificationPermission();
         handleSessionIntent(getIntent());
+        // A recreated activity gets its launch intent again; the Files view was
+        // shown for it the first time, and the user may have moved on since.
+        if (savedInstanceState == null) {
+            handleFilesIntent(getIntent());
+        }
     }
 
     /**
@@ -430,6 +438,20 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         handleSessionIntent(intent);
+        handleFilesIntent(intent);
+    }
+
+    /**
+     * A file drop notification opens the app on the Files view. The bottom
+     * navigation does the switch, so a sub-screen left open is unwound the way
+     * a tap on the tab would.
+     */
+    private void handleFilesIntent(Intent intent) {
+        if (intent == null || !FileDropNotification.ACTION_OPEN_FILES.equals(intent.getAction())) {
+            return;
+        }
+        new ViewModelProvider(this).get(AppsViewModel.class).requestFiles();
+        ((NavigationBarView) binding.bottomNav).setSelectedItemId(R.id.nav_apps);
     }
 
     // The persistent notification's "Extend session" action lands here; the

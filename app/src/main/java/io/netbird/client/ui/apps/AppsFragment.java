@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModelProvider;
 
 import io.netbird.client.R;
 import io.netbird.client.databinding.FragmentAppsBinding;
@@ -24,6 +25,7 @@ public class AppsFragment extends Fragment {
     private static final String STATE_SHOWING_FILES = "showing_files";
 
     private FragmentAppsBinding binding;
+    private SegmentedSwitch segments;
     private boolean showingFiles;
 
     @Override
@@ -37,7 +39,7 @@ public class AppsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        SegmentedSwitch segments = new SegmentedSwitch(view, R.id.toggle_ssh_files,
+        segments = new SegmentedSwitch(view, R.id.toggle_ssh_files,
                 R.id.segment_thumb, R.id.btn_view_ssh, R.id.label_view_ssh,
                 R.id.btn_view_files, R.id.label_view_files, this::showFiles);
 
@@ -45,6 +47,16 @@ public class AppsFragment extends Fragment {
             segments.selectSilently(true);
             showFiles(true);
         }
+
+        AppsViewModel model = new ViewModelProvider(requireActivity()).get(AppsViewModel.class);
+        model.filesRequested().observe(getViewLifecycleOwner(), requested -> {
+            if (!Boolean.TRUE.equals(requested)) {
+                return;
+            }
+            model.consumeFilesRequest();
+            segments.selectSilently(true);
+            showFiles(true);
+        });
     }
 
     @Override
@@ -56,6 +68,7 @@ public class AppsFragment extends Fragment {
     @Override
     public void onDestroyView() {
         binding = null;
+        segments = null;
         super.onDestroyView();
     }
 
