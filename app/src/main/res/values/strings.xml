@@ -383,6 +383,8 @@
         <item quantity="other">%1$d files</item>
     </plurals>
     <string name="file_drop_copy">Copy</string>
+    <string name="file_drop_send_again">Send again</string>
+    <string name="file_drop_peer_unavailable">Peer not available</string>
     <string name="file_drop_copied">Copied</string>
 
     <string name="file_sharing_title">File sharing</string>

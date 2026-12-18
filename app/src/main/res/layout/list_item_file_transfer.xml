@@ -94,12 +94,31 @@
         app:layout_constraintVertical_bias="0.5"
         app:tint="@color/nb_txt_light" />
 
+    <ImageView
+        android:id="@+id/transfer_retry"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:layout_marginEnd="8dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:clickable="true"
+        android:contentDescription="@string/file_drop_send_again"
+        android:focusable="true"
+        android:padding="8dp"
+        android:src="@drawable/ic_refresh"
+        android:visibility="gone"
+        tools:visibility="visible"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/transfer_status"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_bias="0.5"
+        app:tint="@color/nb_txt_light" />
+
     <androidx.constraintlayout.widget.Barrier
         android:id="@+id/transfer_trailing"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         app:barrierDirection="start"
-        app:constraint_referenced_ids="transfer_status,transfer_copy" />
+        app:constraint_referenced_ids="transfer_status,transfer_copy,transfer_retry" />
 
     <!-- Rides the last line of the card so a transfer in flight does not make
          the row any taller than a finished one. -->

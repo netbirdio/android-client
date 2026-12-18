@@ -36,14 +36,19 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import io.netbird.client.R;
+import io.netbird.client.ServiceAccessor;
 import io.netbird.client.databinding.FragmentFileDropBinding;
 import io.netbird.client.databinding.ListItemFileDayHeaderBinding;
 import io.netbird.client.databinding.ListItemFileOfferBinding;
 import io.netbird.client.databinding.ListItemFileTransferBinding;
 import io.netbird.client.tool.files.FileDropManager;
 import io.netbird.gomobile.android.Android;
+import io.netbird.gomobile.android.PeerInfo;
+import io.netbird.gomobile.android.PeerInfoArray;
 
 /**
  * The Files screen: offers awaiting consent pinned to the top, then the transfer
@@ -60,6 +65,10 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
     private final TransfersAdapter adapter = new TransfersAdapter();
     private List<FileDropManager.Transfer> allTransfers = new ArrayList<>();
     private String query = "";
+    // The peer a "Send again" of files is for, carried across the file picker.
+    private String retryPeer;
+    // The peer list is a JNI call that can block while the engine starts.
+    private final ExecutorService peerLookup = Executors.newSingleThreadExecutor();
 
     // The manager notifies from its own executor, so every update is posted
     // back to the view before it touches the adapter.
@@ -121,13 +130,60 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
      * uris without the share sheet's per-intent permission grants.
      */
     private void onFilesPicked(List<Uri> uris) {
+        String peer = retryPeer;
+        retryPeer = null;
         if (uris == null || uris.isEmpty()) {
             return;
         }
         Intent intent = new Intent(requireContext(), ShareTargetActivity.class);
         intent.setAction(Intent.ACTION_SEND_MULTIPLE);
         intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, new ArrayList<>(uris));
+        if (peer != null) {
+            intent.putExtra(ShareTargetActivity.EXTRA_PRESET_SEARCH, peer);
+        }
         startActivity(intent);
+    }
+
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        peerLookup.shutdownNow();
+    }
+
+    /**
+     * Repeats a send that did not complete. A text goes again as it was; files
+     * cannot be read back, as the share grant is gone, so they are picked again
+     * with the peer already filled in.
+     */
+    private void sendAgain(FileDropManager.Transfer transfer) {
+        if (!transfer.isText()) {
+            retryPeer = transfer.peerName();
+            filePicker.launch(new String[]{"*/*"});
+            return;
+        }
+
+        Context app = requireContext().getApplicationContext();
+        ServiceAccessor accessor = requireActivity() instanceof ServiceAccessor
+                ? (ServiceAccessor) requireActivity() : null;
+        if (accessor == null) {
+            Toast.makeText(app, R.string.file_drop_peer_unavailable, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        peerLookup.execute(() -> {
+            String ip = peerIp(accessor.getPeersList(), transfer.peerKey());
+            if (ip == null) {
+                onUiThread(() -> Toast.makeText(app, R.string.file_drop_peer_unavailable,
+                        Toast.LENGTH_SHORT).show());
+                return;
+            }
+            FileDropManager.get().sendText(transfer.text(), transfer.secret(),
+                    transfer.peerKey(), transfer.peerName(), ip, (ok, error) -> {
+                        if (!ok) {
+                            onUiThread(() -> Toast.makeText(app, error, Toast.LENGTH_LONG).show());
+                        }
+                    });
+        });
     }
 
     private void onTransfers(List<FileDropManager.Transfer> transfers) {
@@ -209,6 +265,34 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
 
     private static boolean isAnswerable(FileDropManager.Transfer transfer) {
         return transfer.isPending() && !transfer.outgoing();
+    }
+
+    private static boolean canSendAgain(FileDropManager.Transfer transfer) {
+        if (!transfer.outgoing()) {
+            return false;
+        }
+        long state = transfer.state();
+        boolean unfinished = state == Android.FileDropStateDeclined
+                || state == Android.FileDropStateExpired
+                || state == Android.FileDropStateCancelled
+                || state == Android.FileDropStateFailed;
+        if (!unfinished) {
+            return false;
+        }
+        return !transfer.isText() || !transfer.text().isEmpty();
+    }
+
+    private static String peerIp(PeerInfoArray peers, String peerKey) {
+        if (peers == null) {
+            return null;
+        }
+        for (int i = 0; i < peers.size(); i++) {
+            PeerInfo peer = peers.get(i);
+            if (peer != null && peerKey.equals(peer.getPubKey()) && !peer.getIP().isEmpty()) {
+                return peer.getIP();
+            }
+        }
+        return null;
     }
 
     private String dayLabel(long millis) {
@@ -508,6 +592,10 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
                 binding.transferStatus.setText(outcomeLabel(transfer));
                 binding.transferStatus.setTextColor(outcomeColor(transfer));
             }
+
+            boolean retryable = canSendAgain(transfer);
+            binding.transferRetry.setVisibility(retryable ? View.VISIBLE : View.GONE);
+            binding.transferRetry.setOnClickListener(retryable ? v -> sendAgain(transfer) : null);
 
             // The bar only says how far along a live transfer is; a finished one
             // has its outcome in the status slot and needs nothing else.
