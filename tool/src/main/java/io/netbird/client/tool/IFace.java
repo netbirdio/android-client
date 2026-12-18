@@ -5,14 +5,11 @@ import android.annotation.SuppressLint;
 import android.content.pm.PackageManager;
 import android.net.VpnService;
 import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.system.OsConstants;
 import android.util.Log;
 
 import java.util.LinkedList;
-import java.util.concurrent.CountDownLatch;
 
 import io.netbird.gomobile.android.TunAdapter;
 import io.netbird.client.tool.wg.BackendException;
@@ -38,16 +35,18 @@ class IFace implements TunAdapter {
             addrV6 = InetNetwork.parse(addressV6);
         }
         long fd = -1;
+        boolean tunnelResolver = addsTunnelResolver(dns);
 
         try {
-            fd = createTun(addr.getAddress().getHostAddress(), addr.getMask(), addrV6, (int) mtu, dns, searchDomains, routes);
+            fd = createTun(addr.getAddress().getHostAddress(), addr.getMask(), addrV6, (int) mtu,
+                    tunnelResolver ? dns : null, searchDomains, routes);
         } catch (Exception e) {
             Log.e(LOGTAG, "failed to create tunnel", e);
         }
 
         // only set the currently used TUN parameters if createTun didn't throw exceptions
         if (fd != -1) {
-            this.vpnService.setCurrentTUNParameters(new TUNParameters(address, addressV6, mtu, dns, searchDomainsString, routesString));
+            this.vpnService.setCurrentTUNParameters(new TUNParameters(address, addressV6, mtu, dns, searchDomainsString, routesString, tunnelResolver));
         }
 
         return fd;
@@ -61,7 +60,7 @@ class IFace implements TunAdapter {
         return true;
     }
 
-    private int createTun(String ip, int prefixLength, InetNetwork addrV6, int mtu, String dns, String[] searchDomains, LinkedList<Route> routes) throws Exception {
+    private int createTun(String ip, int prefixLength, InetNetwork addrV6, int mtu, String tunnelResolver, String[] searchDomains, LinkedList<Route> routes) throws Exception {
         VpnService.Builder builder = vpnService.getBuilder();
         builder.addAddress(ip, prefixLength);
         if (addrV6 != null) {
@@ -71,7 +70,9 @@ class IFace implements TunAdapter {
         builder.allowFamily(OsConstants.AF_INET);
         builder.allowFamily(OsConstants.AF_INET6);
         builder.setMtu(mtu);
-        prepareDnsSetting(builder, dns);
+        if (tunnelResolver != null) {
+            builder.addDnsServer(tunnelResolver);
+        }
         for (String sd : searchDomains) {
             builder.addSearchDomain(sd);
             Log.d(LOGTAG,"add search domain: "+ sd);
@@ -105,45 +106,31 @@ class IFace implements TunAdapter {
     }
 
     /**
-     * Adds the tunnel resolver unless Private DNS is pinned to a hostname, in
-     * which case the OS could not reach it.
+     * Decides whether the tunnel gets the resolver: not when Private DNS is
+     * pinned to a hostname, in which case the OS could not reach it.
      */
-    private void prepareDnsSetting(VpnService.Builder builder, String dns) {
-        if(dns == null) {
-            return;
+    private boolean addsTunnelResolver(String dns) {
+        if (dns == null || dns.isEmpty()) {
+            return false;
         }
 
-        if(dns.isEmpty()) {
-            return;
+        // The engine's watcher follows the physical network, which the active
+        // network stops being once the tunnel is up, and keeps the last hostname
+        // through a handover.
+        String privateDnsHost = vpnService.privateDnsServerName();
+
+        // Only a Private DNS hostname keeps the resolver out. With one set
+        // the OS talks TLS to that host exclusively, so a plain resolver in
+        // the tunnel would only make every lookup fail. Automatic mode
+        // falls back to plain DNS when a resolver has no TLS, and Off never
+        // asks, so in both the tunnel resolver works.
+        if (DNSWatch.shouldAddTunnelResolver(dns, privateDnsHost)) {
+            Log.d(LOGTAG, "no private dns hostname is set, adding the tunnel resolver " + dns);
+            return true;
         }
-
-        CountDownLatch latch = new CountDownLatch(1);
-
-        // ConnectivityManager must to run on the main thread instead of a Go routine
-        new Handler(Looper.getMainLooper()).post(() -> {
-            DNSWatch dnsWatch = new DNSWatch(vpnService);
-            String privateDnsHost = dnsWatch.privateDnsServerName();
-
-            // Only a Private DNS hostname keeps the resolver out. With one set
-            // the OS talks TLS to that host exclusively, so a plain resolver in
-            // the tunnel would only make every lookup fail. Automatic mode
-            // falls back to plain DNS when a resolver has no TLS, and Off never
-            // asks, so in both the tunnel resolver works.
-            if (DNSWatch.shouldAddTunnelResolver(privateDnsHost)) {
-                builder.addDnsServer(dns);
-            } else {
-                Log.d(LOGTAG, "private dns hostname " + privateDnsHost
-                        + " is set, leaving the tunnel resolver out");
-            }
-
-            latch.countDown();
-        });
-
-        try {
-            latch.await(); // Will block the current thread until countDown() is called
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        Log.d(LOGTAG, "private dns hostname " + privateDnsHost
+                + " is set, leaving the tunnel resolver out");
+        return false;
     }
 
     /**
