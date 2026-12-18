@@ -361,11 +361,7 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
                         for (StateListener listener : serviceStateListeners) {
                             listener.onEngineStopped();
                         }
-                        if (VPNService.isUsingAlwaysOnVPN(this)) {
-                            showAlwaysOnDialog(null);
-                        } else {
-                            showVpnPermissionBlockedDialog();
-                        }
+                        showVpnPermissionBlockedDialog();
                         return;
                     }
 
