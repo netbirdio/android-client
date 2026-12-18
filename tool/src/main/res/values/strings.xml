@@ -18,6 +18,9 @@
     <string name="file_drop_notification_sent">Sent to %1$s</string>
     <string name="file_drop_notification_received">Received from %1$s</string>
     <string name="file_drop_notification_failed">Transfer with %1$s failed</string>
+    <string name="file_drop_label_text">“%1$s”</string>
+    <string name="file_drop_label_secret">Secret text</string>
+    <string name="file_drop_label_more">%1$s +%2$d more</string>
     <string name="fg_notification_connecting">Connecting…</string>
     <string name="fg_notification_disconnected">Disconnected</string>
     <string name="fg_notification_no_network">No network available</string>

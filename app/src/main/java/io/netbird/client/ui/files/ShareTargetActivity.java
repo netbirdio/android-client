@@ -195,6 +195,7 @@ public class ShareTargetActivity extends AppCompatActivity {
         if (shared.isEmpty()) {
             binding.shareTitle.setText(R.string.file_drop_share_text_title);
             binding.shareSubtitle.setText(sharedText);
+            binding.shareSecret.setVisibility(View.VISIBLE);
             return;
         }
 
@@ -437,8 +438,8 @@ public class ShareTargetActivity extends AppCompatActivity {
         };
 
         if (shared.isEmpty()) {
-            FileDropManager.get().sendText(sharedText, target.pubKey, target.name, target.ip,
-                    callback);
+            FileDropManager.get().sendText(sharedText, binding.shareSecret.isChecked(),
+                    target.pubKey, target.name, target.ip, callback);
             return;
         }
 

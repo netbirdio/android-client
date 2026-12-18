@@ -34,8 +34,10 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import io.netbird.client.R;
 import io.netbird.client.databinding.FragmentFileDropBinding;
@@ -60,6 +62,9 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
     private final TransfersAdapter adapter = new TransfersAdapter();
     private List<FileDropManager.Transfer> allTransfers = new ArrayList<>();
     private String query = "";
+    // Secret texts the user unmasked, by transfer id. Kept only for the life of
+    // the view, so a secret is masked again whenever the screen comes back.
+    private final Set<String> revealed = new HashSet<>();
 
     // The manager notifies from its own executor, so every update is posted
     // back to the view before it touches the adapter.
@@ -167,10 +172,11 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
         if (transfer.peerName().toLowerCase(locale).contains(query)) {
             return true;
         }
-        if (transfer.isText() && transfer.text().toLowerCase(locale).contains(query)) {
+        if (transfer.isText() && !isMasked(transfer)
+                && transfer.text().toLowerCase(locale).contains(query)) {
             return true;
         }
-        for (String name : transfer.fileNames()) {
+        for (String name : transfer.entries()) {
             if (name.toLowerCase(locale).contains(query)) {
                 return true;
             }
@@ -345,6 +351,9 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
      * the same three glyphs the desktop and iOS rows use.
      */
     private static int kindIcon(FileDropManager.Transfer transfer) {
+        if (transfer.isText() && transfer.secret()) {
+            return R.drawable.ic_file_drop_secret;
+        }
         if (transfer.isText()) {
             return R.drawable.ic_file_drop_text;
         }
@@ -494,7 +503,8 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
 
             // A received snippet is worth copying, not opening, so its row
             // trades the outcome label for a clipboard icon.
-            boolean copyable = transfer.isText() && !transfer.outgoing();
+            boolean copyable = transfer.isText() && !transfer.outgoing()
+                    && !transfer.text().isEmpty();
             binding.transferStatus.setVisibility(copyable ? View.GONE : View.VISIBLE);
             binding.transferCopy.setVisibility(copyable ? View.VISIBLE : View.GONE);
             if (copyable) {
@@ -516,8 +526,16 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
             boolean openable = !transfer.outgoing()
                     && transfer.state() == Android.FileDropStateCompleted
                     && !transfer.deliveredPaths().isEmpty();
-            binding.getRoot().setOnClickListener(openable ? v -> open(transfer) : null);
-            binding.getRoot().setClickable(openable);
+            boolean revealable = transfer.isText() && transfer.secret()
+                    && !transfer.text().isEmpty();
+            if (openable) {
+                binding.getRoot().setOnClickListener(v -> open(transfer));
+            } else if (revealable) {
+                binding.getRoot().setOnClickListener(v -> toggleReveal(transfer));
+            } else {
+                binding.getRoot().setOnClickListener(null);
+            }
+            binding.getRoot().setClickable(openable || revealable);
 
             binding.getRoot().setOnLongClickListener(v -> {
                 confirmStopOrDelete(transfer);
@@ -525,13 +543,21 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
             });
         }
 
-        /** "14:32 · 214 MB". A text snippet has no size worth stating. */
+        /**
+         * "14:32 · 214 MB", with the file count in front of the size when the
+         * transfer is a set of files. A text snippet has no size worth stating.
+         */
         private String meta(FileDropManager.Transfer transfer) {
             String time = timeLabel(transfer.createdAtMillis());
             if (transfer.isText()) {
                 return time;
             }
             String size = formatSize(transfer.totalSize());
+            if (Android.FileDropKindFiles.equals(transfer.kind())) {
+                int count = (int) transfer.fileCount();
+                size = getResources().getQuantityString(R.plurals.file_drop_file_count, count, count)
+                        + " · " + size;
+            }
             return time.isEmpty() ? size : time + " · " + size;
         }
     }
@@ -584,16 +610,37 @@ public class FileDropFragment extends Fragment implements SendPickerSheet.Listen
         Toast.makeText(requireContext(), R.string.file_drop_copied, Toast.LENGTH_SHORT).show();
     }
 
-    /** A text snippet reads as the quoted text; files read as their names. */
+    /**
+     * A text snippet reads as the quoted text, a secret one as a placeholder
+     * until revealed; files read as their top-level names.
+     */
     private String title(FileDropManager.Transfer transfer) {
         if (transfer.isText()) {
+            if (transfer.isSecretGone()) {
+                return getString(R.string.file_drop_secret_unavailable);
+            }
+            if (isMasked(transfer)) {
+                return getString(R.string.file_drop_secret_title);
+            }
             return getString(R.string.file_drop_text_title, transfer.text());
         }
-        List<String> names = transfer.fileNames();
-        if (names.size() == 1) {
-            return names.get(0);
+        String names = String.join(", ", transfer.entries());
+        long more = transfer.entryCount() - transfer.entries().size();
+        if (more > 0) {
+            return getString(R.string.file_drop_title_more, names, more);
         }
-        return String.join(", ", names);
+        return names;
+    }
+
+    private boolean isMasked(FileDropManager.Transfer transfer) {
+        return transfer.secret() && !revealed.contains(transfer.id());
+    }
+
+    private void toggleReveal(FileDropManager.Transfer transfer) {
+        if (!revealed.remove(transfer.id())) {
+            revealed.add(transfer.id());
+        }
+        render();
     }
 
     private static String formatSize(long bytes) {

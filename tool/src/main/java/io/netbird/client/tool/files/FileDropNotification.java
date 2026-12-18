@@ -39,7 +39,7 @@ public class FileDropNotification {
         createChannel(manager);
 
         String title = context.getString(R.string.file_drop_notification_offer_title, transfer.peerName());
-        String text = transfer.label();
+        String text = transfer.label(context);
 
         Notification notification = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.notification_icon_connected)
@@ -75,7 +75,7 @@ public class FileDropNotification {
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.notification_icon_connected)
-                .setContentTitle(transfer.label())
+                .setContentTitle(transfer.label(context))
                 .setContentText(context.getString(transfer.outgoing()
                                 ? R.string.file_drop_notification_sending_to
                                 : R.string.file_drop_notification_receiving_from,
@@ -92,7 +92,7 @@ public class FileDropNotification {
         NotificationManager manager = manager();
         createChannel(manager);
 
-        String title = transfer.label();
+        String title = transfer.label(context);
         String text;
         int icon = transfer.isFailed()
                 ? R.drawable.notification_icon_error

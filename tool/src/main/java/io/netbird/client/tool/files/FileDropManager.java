@@ -1,5 +1,6 @@
 package io.netbird.client.tool.files;
 
+import android.content.Context;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -19,6 +20,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import io.netbird.client.tool.R;
 import io.netbird.gomobile.android.Android;
 import io.netbird.gomobile.android.FileDrop;
 import io.netbird.gomobile.android.FileDropListener;
@@ -77,9 +79,13 @@ public class FileDropManager {
         private final String error;
         private final long reason;
         private final long createdAtMillis;
+        private final String kind;
         private final boolean isText;
         private final String text;
-        private final List<String> fileNames;
+        private final boolean secret;
+        private final List<String> entries;
+        private final long entryCount;
+        private final long fileCount;
         private final List<String> deliveredPaths;
 
         Transfer(FileDropTransfer t) {
@@ -93,19 +99,20 @@ public class FileDropManager {
             error = t.getError();
             reason = t.getReason();
             createdAtMillis = t.getCreatedAtMillis();
+            kind = t.getKind();
             isText = t.getIsText();
-            text = isText && t.fileCount() > 0 ? t.getFile(0).getText() : "";
+            text = t.getText();
+            secret = t.getSecret();
+            entries = lines(t.entries());
+            entryCount = t.getEntryCount();
+            fileCount = t.getFileCount();
+            deliveredPaths = lines(t.deliveredPaths());
+        }
 
-            List<String> names = new ArrayList<>();
-            for (long i = 0; i < t.fileCount(); i++) {
-                names.add(t.getFile(i).getName());
-            }
-            fileNames = Collections.unmodifiableList(names);
-
-            String delivered = t.deliveredPaths();
-            deliveredPaths = delivered.isEmpty()
+        private static List<String> lines(String joined) {
+            return joined.isEmpty()
                     ? Collections.emptyList()
-                    : Collections.unmodifiableList(new ArrayList<>(List.of(delivered.split("\n"))));
+                    : Collections.unmodifiableList(new ArrayList<>(List.of(joined.split("\n"))));
         }
 
         public String id() { return id; }
@@ -117,10 +124,22 @@ public class FileDropManager {
         public long totalSize() { return totalSize; }
         public String error() { return error; }
         public long createdAtMillis() { return createdAtMillis; }
+        /** One of the {@code Android.FileDropKind*} constants. */
+        public String kind() { return kind; }
         public boolean isText() { return isText; }
         public String text() { return text; }
-        public List<String> fileNames() { return fileNames; }
+        /** Whether the text is a secret, shown masked and never written to disk. */
+        public boolean secret() { return secret; }
+        /** The first top-level file and folder names; {@link #entryCount()} counts all of them. */
+        public List<String> entries() { return entries; }
+        public long entryCount() { return entryCount; }
+        public long fileCount() { return fileCount; }
         public List<String> deliveredPaths() { return deliveredPaths; }
+
+        /** A secret text whose content is gone, because it never survives a restart. */
+        public boolean isSecretGone() {
+            return isText && secret && text.isEmpty();
+        }
 
         public boolean isPending() {
             return state == Android.FileDropStatePending;
@@ -151,11 +170,23 @@ public class FileDropManager {
                     || state == Android.FileDropStateFailed;
         }
 
-        public String label() {
-            if (fileNames.size() == 1) {
-                return fileNames.get(0);
+        /**
+         * Names the transfer for notifications. A secret text never shows its
+         * content there, since the lock screen can display it.
+         */
+        public String label(@NonNull Context context) {
+            if (isText) {
+                if (secret) {
+                    return context.getString(R.string.file_drop_label_secret);
+                }
+                return context.getString(R.string.file_drop_label_text, text);
             }
-            return fileNames.size() + " files";
+            String names = String.join(", ", entries);
+            long more = entryCount - entries.size();
+            if (more > 0) {
+                return context.getString(R.string.file_drop_label_more, names, more);
+            }
+            return names;
         }
     }
 
@@ -365,13 +396,15 @@ public class FileDropManager {
         }, callback);
     }
 
-    /** Sends an inline text snippet to a peer. */
-    public void sendText(@NonNull String text, @NonNull String peerKey, @NonNull String peerName,
-                         @NonNull String peerIp, @Nullable ResultCallback callback) {
+    /**
+     * Sends an inline text snippet to a peer. A secret one is shown masked on
+     * the other side and neither side writes it to disk.
+     */
+    public void sendText(@NonNull String text, boolean secret, @NonNull String peerKey,
+                         @NonNull String peerName, @NonNull String peerIp,
+                         @Nullable ResultCallback callback) {
         submitWithResult(handle -> {
-            FileDropPayloads payloads = new FileDropPayloads();
-            payloads.addText("text", text);
-            String id = handle.send(peerKey, peerName, peerIp, payloads);
+            String id = handle.sendText(peerKey, peerName, peerIp, text, secret);
             refreshOn(handle);
             return id;
         }, callback);

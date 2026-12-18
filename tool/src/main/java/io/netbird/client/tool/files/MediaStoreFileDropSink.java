@@ -72,6 +72,8 @@ public class MediaStoreFileDropSink implements FileDropSink {
         private final String offerID;
         private final long index;
         private final String name;
+        // Folders between the destination and the file, "" for a loose file.
+        private final String folder;
         // Set on the modern path: the pending MediaStore entry bytes go into.
         @Nullable
         private final Uri uri;
@@ -79,10 +81,12 @@ public class MediaStoreFileDropSink implements FileDropSink {
         @Nullable
         private final File file;
 
-        Payload(String offerID, long index, String name, @Nullable Uri uri, @Nullable File file) {
+        Payload(String offerID, long index, String name, String folder,
+                @Nullable Uri uri, @Nullable File file) {
             this.offerID = offerID;
             this.index = index;
             this.name = name;
+            this.folder = folder;
             this.uri = uri;
             this.file = file;
         }
@@ -116,12 +120,12 @@ public class MediaStoreFileDropSink implements FileDropSink {
     }
 
     @Override
-    public FileDropWriter openWriter(String offerID, long index, String name, long offset, long size)
+    public FileDropWriter openWriter(String offerID, long index, String path, long offset, long size)
             throws Exception {
         String key = key(offerID, index);
         Payload payload = payloads.get(key);
         if (payload == null) {
-            payload = create(offerID, index, name);
+            payload = create(offerID, index, path);
             payloads.put(key, payload);
         }
 
@@ -189,16 +193,23 @@ public class MediaStoreFileDropSink implements FileDropSink {
         clearLegacyPartials();
     }
 
-    private Payload create(String offerID, long index, String name) throws IOException {
-        String safeName = sanitize(name, index);
+    /**
+     * Creates the destination of one file. A file sent inside a folder keeps
+     * that folder under the destination, the way the desktop recreates it.
+     */
+    private Payload create(String offerID, long index, String path) throws IOException {
+        List<String> segments = segments(path);
+        String safeName = segments.isEmpty() ? "file-" + index : segments.remove(segments.size() - 1);
+        String folder = TextUtils.join("/", segments);
         if (!HAS_PENDING_MEDIA) {
-            return new Payload(offerID, index, safeName, null, legacyPartial(offerID, index));
+            return new Payload(offerID, index, safeName, folder, null, legacyPartial(offerID, index));
         }
 
         ContentValues values = new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
         values.put(MediaStore.MediaColumns.MIME_TYPE, mimeOf(safeName));
-        values.put(MediaStore.MediaColumns.RELATIVE_PATH, RELATIVE_DIR);
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                folder.isEmpty() ? RELATIVE_DIR : RELATIVE_DIR + "/" + folder);
         values.put(MediaStore.MediaColumns.IS_PENDING, 1);
 
         ContentResolver resolver = context.getContentResolver();
@@ -206,7 +217,7 @@ public class MediaStoreFileDropSink implements FileDropSink {
         if (uri == null) {
             throw new IOException("cannot create a Downloads entry for " + safeName);
         }
-        return new Payload(offerID, index, safeName, uri, null);
+        return new Payload(offerID, index, safeName, folder, uri, null);
     }
 
     /** Makes a payload visible under its announced name and returns where it landed. */
@@ -224,7 +235,7 @@ public class MediaStoreFileDropSink implements FileDropSink {
     }
 
     private String publishLegacy(Payload payload) throws IOException {
-        File dir = legacyDir();
+        File dir = payload.folder.isEmpty() ? legacyDir() : new File(legacyDir(), payload.folder);
         if (!dir.exists() && !dir.mkdirs()) {
             throw new IOException("cannot create " + dir);
         }
@@ -340,21 +351,24 @@ public class MediaStoreFileDropSink implements FileDropSink {
     }
 
     /**
-     * Reduces an announced name to a bare filename. A sender is not trusted to
-     * stay inside the destination: path separators would otherwise let an offer
-     * name its way out of it.
+     * Splits an announced path into the segments that are safe to create. The
+     * engine already refuses a path that leaves the destination, but a sender is
+     * not trusted here either: empty, "." and ".." segments are dropped rather
+     * than followed.
      */
-    private static String sanitize(String name, long index) {
-        String bare = name == null ? "" : name.replace('\\', '/');
-        int slash = bare.lastIndexOf('/');
-        if (slash >= 0) {
-            bare = bare.substring(slash + 1);
+    private static List<String> segments(@Nullable String path) {
+        List<String> out = new ArrayList<>();
+        if (path == null) {
+            return out;
         }
-        bare = bare.trim();
-        if (bare.isEmpty() || bare.equals(".") || bare.equals("..")) {
-            return "file-" + index;
+        for (String segment : path.replace('\\', '/').split("/")) {
+            String trimmed = segment.trim();
+            if (trimmed.isEmpty() || trimmed.equals(".") || trimmed.equals("..")) {
+                continue;
+            }
+            out.add(trimmed);
         }
-        return bare;
+        return out;
     }
 
     private static String mimeOf(String name) {

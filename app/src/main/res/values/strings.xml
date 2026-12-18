@@ -364,6 +364,14 @@
     <string name="file_drop_offer_label">%1$s · %2$s</string>
     <string name="file_drop_offer_subtitle">%1$s wants to send this</string>
     <string name="file_drop_text_title">“%1$s”</string>
+    <string name="file_drop_secret_title">Secret text</string>
+    <string name="file_drop_secret_unavailable">Secret text, no longer available</string>
+    <string name="file_drop_secret_send">Send as secret</string>
+    <string name="file_drop_title_more">%1$s +%2$d more</string>
+    <plurals name="file_drop_file_count">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
     <string name="file_drop_copy">Copy</string>
     <string name="file_drop_copied">Copied</string>
 
