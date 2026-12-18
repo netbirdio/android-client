@@ -13,6 +13,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.provider.Settings;
 import android.text.Html;
 import android.util.Log;
 import android.util.TypedValue;
@@ -360,7 +361,11 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
                         for (StateListener listener : serviceStateListeners) {
                             listener.onEngineStopped();
                         }
-                        Toast.makeText(this, getString(R.string.error_vpn_permission_required), Toast.LENGTH_LONG).show();
+                        if (VPNService.isUsingAlwaysOnVPN(this)) {
+                            showAlwaysOnDialog(null);
+                        } else {
+                            showVpnPermissionBlockedDialog();
+                        }
                         return;
                     }
 
@@ -928,6 +933,21 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         });
 
         alertDialog.show();
+    }
+
+    private void showVpnPermissionBlockedDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.error_vpn_permission_required)
+                .setMessage(R.string.dialog_vpn_permission_blocked_desc)
+                .setPositiveButton(R.string.btn_vpn_settings, (dialog, which) -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));
+                    } catch (ActivityNotFoundException e) {
+                        Log.e(LOGTAG, "VPN settings screen is not available on this device", e);
+                    }
+                })
+                .setNegativeButton(R.string.btn_close, null)
+                .show();
     }
 
     /** Maps a gomobile ClientState value to a readable name for logging. */
