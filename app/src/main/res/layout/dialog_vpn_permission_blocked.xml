@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="@dimen/dialog_horizontal_margin"
+    android:paddingEnd="@dimen/dialog_horizontal_margin"
+    android:gravity="center_horizontal">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_rounded_nb_bg"
+        android:maxWidth="@dimen/dialog_max_width"
+        android:minWidth="280dp"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center_horizontal"
+            android:contentDescription="@string/exclamation_mark"
+            android:src="@drawable/exclamation"
+            app:tint="@color/nb_orange" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/error_vpn_permission_required"
+            android:textAlignment="center"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/dialog_vpn_permission_blocked_desc"
+            android:textAlignment="center" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:gravity="end"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_cancel_dialog"
+                style="@style/Widget.NetBird.Button.Secondary"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginEnd="10dp"
+                android:focusable="true"
+                android:focusableInTouchMode="false"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:text="@string/btn_close" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_ok_dialog"
+                style="@style/Widget.NetBird.Button.Primary"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:focusable="true"
+                android:focusableInTouchMode="false"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:text="@string/btn_vpn_settings" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

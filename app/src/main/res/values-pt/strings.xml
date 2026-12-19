@@ -1,13 +1,10 @@
 <resources>
-    <string name="app_name">NetBird</string>
-    <string name="quick_settings_tile_label">NetBird</string>
 
     <string name="menu_advanced">Avançado</string>
     <string name="menu_about">Sobre</string>
     <string name="menu_change_server">Servidor de gerenciamento</string>
     <string name="menu_profiles">Perfis</string>
     <string name="menu_troubleshoot">Solução de problemas</string>
-    <string name="menu_ssh">SSH</string>
 
     <string name="menu_auto_connect">Ligação automática</string>
     <string name="title_auto_connect_wifi">Redes confiáveis</string>
@@ -53,7 +50,6 @@
     <string name="bottom_nav_home">Início</string>
     <string name="bottom_nav_peers">Peers</string>
     <string name="bottom_nav_networks">Recursos</string>
-    <string name="bottom_nav_ssh">SSH</string>
     <string name="bottom_nav_settings">Configurações</string>
 
     <string name="settings_section_connection">Conexão</string>
@@ -70,7 +66,6 @@
     <string name="main_desc_logo">Logotipo do NetBird</string>
     <string name="main_desc_copy">Copiar para a área de transferência</string>
     <string name="main_copied">Copiado</string>
-    <string name="main_value_empty">–</string>
 
     <string name="fragment_firstinstall_continue">Continuar</string>
     <string name="firstinstall_setup_description">Toque em Continuar para o NetBird Cloud ou escolha Auto-hospedado para o seu próprio servidor</string>
@@ -89,7 +84,6 @@
     <string name="btn_close">Fechar</string>
     <string name="peers_connected"><![CDATA[<b>%1$d</b> <b>de</b> <b>%2$d</b> peers conectados]]></string>
     <string name="peers_hint_search_peers">Buscar peers</string>
-    <string name="peers_action_ssh">SSH</string>
     <string name="peer_filter_all">Todos</string>
     <string name="peer_filter_idle">Inativo</string>
     <string name="peer_filter_connecting">Conectando</string>
@@ -112,7 +106,6 @@
     <string name="peer_detail_netbird_ipv6">IPv6 do NetBird</string>
     <string name="peer_detail_connection">Conexão</string>
     <string name="peer_detail_connection_relayed">Via relay</string>
-    <string name="peer_detail_connection_p2p">P2P</string>
     <string name="peer_detail_relay_address">Relay</string>
     <string name="peer_detail_latency">Latência</string>
     <string name="peer_detail_latency_value">%1$d ms</string>
@@ -124,10 +117,8 @@
     <string name="peer_detail_networks">Recursos</string>
     <string name="peer_detail_local_ice">ICE local</string>
     <string name="peer_detail_remote_ice">ICE remoto</string>
-    <string name="peer_detail_ice_with_type">%1$s (%2$s)</string>
     <string name="peer_detail_public_key">Chave pública</string>
     <string name="peer_detail_just_now">Agora mesmo</string>
-    <string name="peer_detail_unknown">-</string>
     <string name="peer_detail_yes">Sim</string>
     <string name="peer_detail_no">Não</string>
 
@@ -137,7 +128,6 @@
     <string name="networks_desc_exit_node">nó de saída</string>
 
     <string name="change_server_setup_key">Adicionar este dispositivo com uma chave de configuração</string>
-    <string name="change_server_setup_key_hint">"0EF79C2F-DEE1-419B-BFC8-1BF529332998"</string>
     <string name="change_server_error_invalid_setup_key">Formato de chave de configuração inválido</string>
 
 
@@ -145,7 +135,6 @@
 
 
     <string name="advanced_section_presharedkey">Chave pré-compartilhada</string>
-    <string name="advanced_section_rosenpass">Rosenpass</string>
     <string name="advanced_section_appearance">Aparência</string>
     <string name="advanced_details">Você só se comunicará com peers que usem a mesma chave.</string>
     <string name="advanced_hint">Adicionar uma chave pré-compartilhada</string>
@@ -292,8 +281,6 @@
     <string name="ssh_dialog_host_required">Insira um host</string>
     <string name="ssh_dialog_port">Porta</string>
     <string name="ssh_dialog_port_invalid">Insira uma porta entre 1 e 65535</string>
-    <string name="ssh_dialog_port_default">22</string>
-    <string name="ssh_dialog_port_default_peer">22</string>
     <string name="ssh_dialog_password">Senha</string>
     <string name="ssh_password_prompt_title">Senha obrigatória</string>
     <string name="ssh_dialog_connect">Conectar</string>

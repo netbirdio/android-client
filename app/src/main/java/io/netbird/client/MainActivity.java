@@ -13,6 +13,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.provider.Settings;
 import android.text.Html;
 import android.util.Log;
 import android.util.TypedValue;
@@ -370,7 +371,7 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
                         for (StateListener listener : serviceStateListeners) {
                             listener.onEngineStopped();
                         }
-                        Toast.makeText(this, getString(R.string.error_vpn_permission_required), Toast.LENGTH_LONG).show();
+                        showVpnPermissionBlockedDialog();
                         return;
                     }
 
@@ -957,6 +958,25 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         alertDialog.setOnDismissListener(dialog -> {
             if (onDismissAction != null) {
                 onDismissAction.run();
+            }
+        });
+
+        alertDialog.show();
+    }
+
+    private void showVpnPermissionBlockedDialog() {
+        final View dialogView = getLayoutInflater().inflate(R.layout.dialog_vpn_permission_blocked, null);
+        final AlertDialog alertDialog = new AlertDialog.Builder(this, R.style.AlertDialogTheme)
+                .setView(dialogView)
+                .create();
+
+        dialogView.findViewById(R.id.btn_cancel_dialog).setOnClickListener(v -> alertDialog.dismiss());
+        dialogView.findViewById(R.id.btn_ok_dialog).setOnClickListener(v -> {
+            alertDialog.dismiss();
+            try {
+                startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));
+            } catch (ActivityNotFoundException e) {
+                Log.e(LOGTAG, "VPN settings screen is not available on this device", e);
             }
         });
 
