@@ -8,6 +8,8 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import io.netbird.client.tool.MDMBridge;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,17 +33,29 @@ public class AutoConnectPreferences {
     private static final String KEY_TRUSTED_NETWORKS = "trustedNetworksJson";
 
     private final SharedPreferences sharedPref;
+    // Null in unit tests, where the policy is stubbed by overriding isDisabledByPolicy().
+    private final Context context;
 
     /** For tests: backs the preferences with the given store instead of the app's file. */
     AutoConnectPreferences(SharedPreferences sharedPref) {
         this.sharedPref = sharedPref;
+        this.context = null;
     }
 
     /**
      * @param context any context; opens the private auto-connect preferences file
      */
     public AutoConnectPreferences(Context context) {
+        this.context = context.getApplicationContext();
         sharedPref = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /**
+     * @return true when the organisation's managed configuration sets {@code disableAutoConnect};
+     *         false when it does not, or when the policy cannot be read (a failed read never locks the user out)
+     */
+    public boolean isDisabledByPolicy() {
+        return context != null && MDMBridge.restrictions(context).mdm.disableAutoConnect;
     }
 
     /**
@@ -101,11 +115,12 @@ public class AutoConnectPreferences {
     }
 
     /**
-     * @return true if at least one trigger is enabled, i.e. background monitoring is needed
+     * @return true if at least one trigger is enabled and the organisation has not disabled auto-connect,
+     *         i.e. background monitoring is needed; the stored trigger settings are kept either way
      */
     public boolean isAnyTriggerArmed() {
-        return isWifiTriggerEnabled() || isMobileTriggerEnabled()
-                || isEthernetTriggerEnabled() || isDisconnectOnNoNetworkEnabled();
+        return !isDisabledByPolicy() && (isWifiTriggerEnabled() || isMobileTriggerEnabled()
+                || isEthernetTriggerEnabled() || isDisconnectOnNoNetworkEnabled());
     }
 
     /**

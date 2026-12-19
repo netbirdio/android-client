@@ -18,6 +18,7 @@
     <string name="auto_connect_status_inactive">Inattivo</string>
     <string name="auto_connect_state_paused">In pausa fino al cambio di rete</string>
     <string name="auto_connect_state_off">Disattivata</string>
+    <string name="auto_connect_state_disabled_by_org">Disattivata dalla tua organizzazione</string>
     <string name="auto_connect_resume">Riprendi</string>
     <string name="auto_connect_trusted_networks_description">Quando «Connetti su Wi-Fi» è attivo, la VPN non si connetterà automaticamente su queste reti Wi-Fi. Lascia vuoto per connetterti automaticamente a qualsiasi rete Wi-Fi.</string>
     <string name="auto_connect_trusted_networks_empty">Nessuna rete attendibile ancora aggiunta. Quando «Connetti su Wi-Fi» è attivo, si connette automaticamente a qualsiasi rete Wi-Fi finché non ne aggiungi una.</string>

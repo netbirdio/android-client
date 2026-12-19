@@ -114,6 +114,23 @@ public class AutoConnectControllerUnitTest {
         }
     }
 
+    /** Preferences whose MDM policy flag can be flipped while the controller runs. */
+    private static class PolicyPrefs extends AutoConnectPreferences {
+        boolean disabled;
+
+        PolicyPrefs(SharedPreferences prefs) { super(prefs); }
+
+        @Override
+        public boolean isDisabledByPolicy() {
+            return disabled;
+        }
+
+        @Override
+        public boolean isAnyTriggerArmed() {
+            return !disabled && super.isAnyTriggerArmed();
+        }
+    }
+
     private static final int MOBILE = Constants.NetworkType.MOBILE;
     private static final int WIFI = Constants.NetworkType.WIFI;
     private static final int ETHERNET = Constants.NetworkType.ETHERNET;
@@ -191,6 +208,29 @@ public class AutoConnectControllerUnitTest {
         assertEquals(0, host.connects);
         assertEquals(0, host.disconnects);
         assertTrue(host.running);
+    }
+
+    @Test
+    public void policyDisabledNeverConnectsOrDisconnectsAndRulesApplyAgainOnceCleared() {
+        PolicyPrefs policy = new PolicyPrefs(new MemoryPrefs());
+        build(policy);
+        policy.setMobileTriggerEnabled(true);
+        policy.disabled = true;
+
+        moveTo(MOBILE);
+        controller.onSettingsChanged(); // a settings edit must not connect either
+        controller.onMonitoringResync();
+        assertEquals(0, host.connects);
+
+        manualConnect();
+        moveTo(WIFI); // would disconnect (Wi-Fi is not a trigger) if the rules applied
+        assertEquals(0, host.disconnects);
+        assertTrue(host.running);
+
+        policy.disabled = false;
+        controller.onMonitoringResync(); // what VPNService does when the policy changes
+        settle();
+        assertEquals(1, host.disconnects);
     }
 
     @Test

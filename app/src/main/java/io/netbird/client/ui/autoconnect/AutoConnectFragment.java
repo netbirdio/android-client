@@ -160,18 +160,42 @@ public class AutoConnectFragment extends Fragment {
     }
 
     /**
-     * Shows Off when no trigger is armed, Paused (with Resume) while a manual override holds
-     * auto-connect off, otherwise Active.
+     * Shows "Disabled by your organization" (triggers locked, no Resume) under an MDM policy, Off
+     * when no trigger is armed, Paused (with Resume) while a manual override holds auto-connect
+     * off, otherwise Active.
      */
     private void updateStatus() {
         if (binding == null || preferences == null) {
             return;
         }
+        boolean disabled = preferences.isDisabledByPolicy();
         boolean armed = preferences.isAnyTriggerArmed();
         boolean paused = armed && AutoConnectStatus.isPaused();
-        binding.autoConnectStateText.setText(!armed ? R.string.auto_connect_state_off
+        binding.autoConnectStateText.setText(disabled ? R.string.auto_connect_state_disabled_by_org
+                : !armed ? R.string.auto_connect_state_off
                 : paused ? R.string.auto_connect_state_paused : R.string.auto_connect_status_active);
         binding.btnAutoConnectResume.setVisibility(paused ? View.VISIBLE : View.GONE);
+        lockTriggers(!disabled);
+    }
+
+    /**
+     * Enables or disables (dimmed, not hidden) the four trigger rows and their switches; a
+     * disabled row ignores taps, so the click listeners stay in place for when the policy is lifted.
+     *
+     * @param enabled false while the organization has disabled auto-connect
+     */
+    private void lockTriggers(boolean enabled) {
+        View[] rows = {binding.layoutConnectOnWifi, binding.layoutConnectOnMobileData,
+                binding.layoutConnectOnEthernet, binding.layoutDisconnectOnNoNetwork};
+        View[] switches = {binding.switchConnectOnWifi, binding.switchConnectOnMobileData,
+                binding.switchConnectOnEthernet, binding.switchDisconnectOnNoNetwork};
+        for (View v : rows) {
+            v.setEnabled(enabled);
+            v.setAlpha(enabled ? 1f : 0.5f);
+        }
+        for (View v : switches) {
+            v.setEnabled(enabled);
+        }
     }
 
     /** @return 1 if notifications are enabled for the app, otherwise 0 */

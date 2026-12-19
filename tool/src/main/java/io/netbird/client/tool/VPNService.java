@@ -237,6 +237,9 @@ public class VPNService extends android.net.VpnService implements AutoConnectHos
         applied.setPackage(getPackageName());
         sendBroadcast(applied);
 
+        // disableAutoConnect may have flipped: stop or re-arm monitoring to match.
+        AutoConnectArmer.resync(this);
+
         // Rebuilds the tunnel with it, which is also what applies a changed
         // application filter. A no-op while the engine is down.
         //

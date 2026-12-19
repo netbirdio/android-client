@@ -18,6 +18,7 @@
     <string name="auto_connect_status_inactive">Inaktív</string>
     <string name="auto_connect_state_paused">Szüneteltetve a hálózat megváltozásáig</string>
     <string name="auto_connect_state_off">Ki</string>
+    <string name="auto_connect_state_disabled_by_org">A szervezete letiltotta</string>
     <string name="auto_connect_resume">Folytatás</string>
     <string name="auto_connect_trusted_networks_description">Ha a „Csatlakozás Wi-Fin” be van kapcsolva, a VPN nem csatlakozik automatikusan ezeken a Wi-Fi hálózatokon. Hagyd üresen, hogy bármely Wi-Fi hálózaton automatikusan csatlakozzon.</string>
     <string name="auto_connect_trusted_networks_empty">Még nincs hozzáadva megbízható hálózat. Ha a „Csatlakozás Wi-Fin” be van kapcsolva, bármely Wi-Fi hálózaton automatikusan csatlakozik, amíg nem adsz hozzá egyet.</string>

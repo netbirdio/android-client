@@ -20,6 +20,7 @@
     <string name="auto_connect_status_inactive">Inactive</string>
     <string name="auto_connect_state_paused">Paused until the network changes</string>
     <string name="auto_connect_state_off">Off</string>
+    <string name="auto_connect_state_disabled_by_org">Disabled by your organization</string>
     <string name="auto_connect_resume">Resume</string>
 
     <string name="auto_connect_trusted_networks_description">When Connect on Wi-Fi is enabled, the VPN won\'t auto-connect on these Wi-Fi networks. Leave empty to auto-connect on any Wi-Fi network.</string>

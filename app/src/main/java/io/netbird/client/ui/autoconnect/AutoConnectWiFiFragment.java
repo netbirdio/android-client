@@ -80,6 +80,7 @@ public class AutoConnectWiFiFragment extends Fragment {
 
         binding.btnAddTrustedNetwork.setOnClickListener(v ->
                 new AddTrustedNetworkSheet().show(getChildFragmentManager(), "add_trusted_network"));
+        applyPolicyLock();
 
         getChildFragmentManager().setFragmentResultListener(
                 AddTrustedNetworkSheet.RESULT_KEY, this, (requestKey, bundle) -> {
@@ -101,6 +102,7 @@ public class AutoConnectWiFiFragment extends Fragment {
     public void onResume() {
         super.onResume();
         if (preferences != null) {
+            applyPolicyLock();
             refreshList();
             updateLocationPermissionBanner();
             int state = locationState();
@@ -177,9 +179,22 @@ public class AutoConnectWiFiFragment extends Fragment {
      * @param network the entry to remove
      */
     private void onRemoveNetwork(TrustedNetwork network) {
+        if (preferences.isDisabledByPolicy()) {
+            return;
+        }
         preferences.removeTrustedNetwork(network);
         refreshList();
         AutoConnectArmer.sync(requireContext());
+    }
+
+    /**
+     * While the organization has disabled auto-connect the list stays visible but can't be edited:
+     * the add button is disabled and the rows are dimmed (removal is refused in {@link #onRemoveNetwork}).
+     */
+    private void applyPolicyLock() {
+        boolean enabled = !preferences.isDisabledByPolicy();
+        binding.btnAddTrustedNetwork.setEnabled(enabled);
+        binding.recyclerTrustedNetworks.setAlpha(enabled ? 1f : 0.5f);
     }
 
     /**
