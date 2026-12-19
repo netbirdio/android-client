@@ -6,12 +6,19 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
 
+/**
+ * Shared constants for network-change tracking.
+ */
 public class Constants {
-    @IntDef(value = {NetworkType.NONE, NetworkType.WIFI, NetworkType.MOBILE})
+    /**
+     * Transport categories reported by {@link NetworkChangeDetector}.
+     */
+    @IntDef(value = {NetworkType.NONE, NetworkType.WIFI, NetworkType.MOBILE, NetworkType.ETHERNET})
     @Retention(RetentionPolicy.SOURCE)
     public @interface NetworkType {
         int NONE = 0;
         int WIFI = 1;
         int MOBILE = 2;
+        int ETHERNET = 3;
     }
 }
