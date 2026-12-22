@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_rounded_nb_bg"
+    android:maxWidth="560dp"
+    android:minWidth="280dp"
+    android:padding="24dp">
+
+    <TextView
+        android:id="@+id/text_drop_title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:textColor="@color/nb_txt"
+        android:textSize="22sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:text="Secret text" />
+
+    <TextView
+        android:id="@+id/text_drop_peer"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/nb_txt_light"
+        android:textSize="13sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/text_drop_title"
+        tools:text="from budafoki.netbird.cloud" />
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_drop_body"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/edit_text_white_focusable"
+        android:padding="12dp"
+        app:layout_constrainedHeight="true"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHeight_max="320dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/text_drop_peer">
+
+        <TextView
+            android:id="@+id/text_drop_body"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/nb_txt"
+            android:textSize="15sp"
+            tools:text="pin 1234" />
+    </androidx.core.widget.NestedScrollView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_drop_reveal"
+        style="@style/Widget.MaterialComponents.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/file_drop_show"
+        android:textColor="@color/nb_orange"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/scroll_drop_body" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_drop_close"
+        style="@style/Widget.MaterialComponents.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="8dp"
+        android:text="@string/btn_close"
+        android:textColor="@color/dialog_btn_secondary_text"
+        app:layout_constraintEnd_toStartOf="@id/btn_drop_copy"
+        app:layout_constraintTop_toBottomOf="@id/scroll_drop_body" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_drop_copy"
+        style="@style/Widget.MaterialComponents.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/file_drop_copy"
+        android:textColor="@color/nb_orange"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/scroll_drop_body" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
