@@ -107,6 +107,14 @@ public final class MDMRestrictions {
             return rosenpassEnabled && !rosenpassForcedOn;
         }
 
+        /**
+         * True when the policy forces Rosenpass on and leaves ML-KEM unmanaged: the
+         * engine then keeps ML-KEM off. A policy forcing both on runs ML-KEM.
+         */
+        public boolean rosenpassKeepsMLKEMOff() {
+            return rosenpassForcedOn && !mlkemEnabled;
+        }
+
         /** True when a management URL is enforced by policy. */
         public boolean managesManagementURL() {
             return !managementURL.isEmpty();

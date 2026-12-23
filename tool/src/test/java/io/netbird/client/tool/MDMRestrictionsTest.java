@@ -147,4 +147,18 @@ public class MDMRestrictionsTest {
         assertFalse(MDMRestrictions.EMPTY.mdm.mlkemForcedOff());
         assertFalse(MDMRestrictions.EMPTY.mdm.rosenpassForcedOff());
     }
+
+    @Test
+    public void rosenpassKeepsMLKEMOffOnlyWhenMLKEMIsUnmanaged() {
+        MDMRestrictions rosenpassOnly = MDMRestrictions.decode(
+                "{\"mdm\":{\"rosenpassEnabled\":true,\"rosenpassForcedOn\":true}}");
+        assertTrue(rosenpassOnly.mdm.rosenpassKeepsMLKEMOff());
+
+        MDMRestrictions both = MDMRestrictions.decode(
+                "{\"mdm\":{\"rosenpassEnabled\":true,\"rosenpassForcedOn\":true,"
+                        + "\"mlkemEnabled\":true,\"mlkemForcedOn\":true}}");
+        assertFalse("a policy forcing both on runs ML-KEM", both.mdm.rosenpassKeepsMLKEMOff());
+
+        assertFalse(MDMRestrictions.EMPTY.mdm.rosenpassKeepsMLKEMOff());
+    }
 }

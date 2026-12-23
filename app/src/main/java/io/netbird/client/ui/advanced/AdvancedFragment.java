@@ -237,8 +237,8 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
         lockRow(everything || mdm.mdm.rosenpassPermissive || mdm.mdm.rosenpassForcedOff(),
                 binding.layoutRosenpassPermissive, binding.switchRosenpassPermissive);
         // ML-KEM and Rosenpass cannot run together: the one a policy turns on
-        // leaves the other off, whatever this profile says.
-        if (mdm.mdm.rosenpassForcedOn) {
+        // leaves the other off, whatever this profile says. ML-KEM wins when both are.
+        if (mdm.mdm.rosenpassKeepsMLKEMOff()) {
             lockRowOff(binding.layoutMlkem, binding.switchMlkem);
             lockRowOff(binding.layoutMlkemStrict, binding.switchMlkemStrict);
         }
@@ -299,12 +299,12 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
 
     private boolean mlkemManaged() {
         return mdm.features.disableUpdateSettings || mdm.mdm.mlkemEnabled
-                || mdm.mdm.rosenpassForcedOn;
+                || mdm.mdm.rosenpassKeepsMLKEMOff();
     }
 
     private boolean strictManaged() {
         return mdm.features.disableUpdateSettings || mdm.mdm.mlkemStrict
-                || mdm.mdm.rosenpassForcedOn;
+                || mdm.mdm.rosenpassKeepsMLKEMOff();
     }
 
     private boolean rosenpassManaged() {
