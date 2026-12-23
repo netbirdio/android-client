@@ -1,13 +1,10 @@
 <resources>
-    <string name="app_name">NetBird</string>
-    <string name="quick_settings_tile_label">NetBird</string>
 
     <string name="menu_advanced">Дополнительно</string>
     <string name="menu_about">О программе</string>
     <string name="menu_change_server">Сервер управления</string>
     <string name="menu_profiles">Профили</string>
     <string name="menu_troubleshoot">Диагностика</string>
-    <string name="menu_ssh">SSH</string>
 
     <string name="profile_picker_title">Активный профиль</string>
     <string name="profile_picker_add">Добавить профиль</string>
@@ -17,7 +14,6 @@
     <string name="bottom_nav_home">Главная</string>
     <string name="bottom_nav_peers">Пиры</string>
     <string name="bottom_nav_networks">Ресурсы</string>
-    <string name="bottom_nav_ssh">SSH</string>
     <string name="bottom_nav_settings">Настройки</string>
 
     <string name="settings_section_connection">Подключение</string>
@@ -34,7 +30,6 @@
     <string name="main_desc_logo">Логотип NetBird</string>
     <string name="main_desc_copy">Скопировать в буфер обмена</string>
     <string name="main_copied">Скопировано</string>
-    <string name="main_value_empty">–</string>
 
     <string name="fragment_firstinstall_continue">Продолжить</string>
     <string name="firstinstall_setup_description">Нажмите «Продолжить» для NetBird Cloud или выберите «Собственный сервер», чтобы использовать свой сервер</string>
@@ -53,7 +48,6 @@
     <string name="btn_close">Закрыть</string>
     <string name="peers_connected"><![CDATA[<b>%1$d</b> <b>из</b> <b>%2$d</b> пиров подключено]]></string>
     <string name="peers_hint_search_peers">Поиск пиров</string>
-    <string name="peers_action_ssh">SSH</string>
     <string name="peer_filter_all">Все</string>
     <string name="peer_filter_idle">Неактивен</string>
     <string name="peer_filter_connecting">Подключение</string>
@@ -76,7 +70,6 @@
     <string name="peer_detail_netbird_ipv6">NetBird IPv6</string>
     <string name="peer_detail_connection">Подключение</string>
     <string name="peer_detail_connection_relayed">Через ретранслятор</string>
-    <string name="peer_detail_connection_p2p">P2P</string>
     <string name="peer_detail_relay_address">Ретранслятор</string>
     <string name="peer_detail_latency">Задержка</string>
     <string name="peer_detail_latency_value">%1$d мс</string>
@@ -88,10 +81,8 @@
     <string name="peer_detail_networks">Ресурсы</string>
     <string name="peer_detail_local_ice">Локальный ICE</string>
     <string name="peer_detail_remote_ice">Удалённый ICE</string>
-    <string name="peer_detail_ice_with_type">%1$s (%2$s)</string>
     <string name="peer_detail_public_key">Открытый ключ</string>
     <string name="peer_detail_just_now">Только что</string>
-    <string name="peer_detail_unknown">-</string>
     <string name="peer_detail_yes">Да</string>
     <string name="peer_detail_no">Нет</string>
 
@@ -101,7 +92,6 @@
     <string name="networks_desc_exit_node">выходной узел</string>
 
     <string name="change_server_setup_key">Добавить это устройство с помощью ключа установки</string>
-    <string name="change_server_setup_key_hint">"0EF79C2F-DEE1-419B-BFC8-1BF529332998"</string>
     <string name="change_server_error_invalid_setup_key">Неверный формат ключа установки</string>
 
 
@@ -109,7 +99,6 @@
 
 
     <string name="advanced_section_presharedkey">Общий ключ</string>
-    <string name="advanced_section_rosenpass">Rosenpass</string>
     <string name="advanced_section_appearance">Внешний вид</string>
     <string name="advanced_details">Вы будете обмениваться данными только с пирами, использующими тот же ключ.</string>
     <string name="advanced_hint">Добавьте общий ключ</string>
@@ -268,8 +257,6 @@
     <string name="ssh_dialog_host_required">Введите хост</string>
     <string name="ssh_dialog_port">Порт</string>
     <string name="ssh_dialog_port_invalid">Введите порт от 1 до 65535</string>
-    <string name="ssh_dialog_port_default">22</string>
-    <string name="ssh_dialog_port_default_peer">22</string>
     <string name="ssh_dialog_password">Пароль</string>
     <string name="ssh_password_prompt_title">Требуется пароль</string>
     <string name="ssh_dialog_connect">Подключиться</string>

@@ -1,13 +1,10 @@
 <resources>
-    <string name="app_name">NetBird</string>
-    <string name="quick_settings_tile_label">NetBird</string>
 
     <string name="menu_advanced">詳細設定</string>
     <string name="menu_about">情報</string>
     <string name="menu_change_server">管理サーバー</string>
     <string name="menu_profiles">プロファイル</string>
     <string name="menu_troubleshoot">トラブルシューティング</string>
-    <string name="menu_ssh">SSH</string>
 
     <string name="profile_picker_title">使用中のプロファイル</string>
     <string name="profile_picker_add">プロファイルを追加</string>
@@ -17,7 +14,6 @@
     <string name="bottom_nav_home">ホーム</string>
     <string name="bottom_nav_peers">ピア</string>
     <string name="bottom_nav_networks">リソース</string>
-    <string name="bottom_nav_ssh">SSH</string>
     <string name="bottom_nav_settings">設定</string>
 
     <string name="settings_section_connection">接続</string>
@@ -34,7 +30,6 @@
     <string name="main_desc_logo">NetBird ロゴ</string>
     <string name="main_desc_copy">クリップボードにコピー</string>
     <string name="main_copied">コピーしました</string>
-    <string name="main_value_empty">–</string>
 
     <string name="fragment_firstinstall_continue">続ける</string>
     <string name="firstinstall_setup_description">NetBird Cloud を使うには「続ける」をタップし、独自のサーバーを使うには「セルフホスト」を選択してください</string>
@@ -53,7 +48,6 @@
     <string name="btn_close">閉じる</string>
     <string name="peers_connected"><![CDATA[<b>%2$d</b>台中<b>%1$d</b>台のピアが接続中]]></string>
     <string name="peers_hint_search_peers">ピアを検索</string>
-    <string name="peers_action_ssh">SSH</string>
     <string name="peer_filter_all">すべて</string>
     <string name="peer_filter_idle">アイドル</string>
     <string name="peer_filter_connecting">接続中</string>
@@ -76,7 +70,6 @@
     <string name="peer_detail_netbird_ipv6">NetBird IPv6</string>
     <string name="peer_detail_connection">接続</string>
     <string name="peer_detail_connection_relayed">リレー経由</string>
-    <string name="peer_detail_connection_p2p">P2P</string>
     <string name="peer_detail_relay_address">リレー</string>
     <string name="peer_detail_latency">レイテンシ</string>
     <string name="peer_detail_latency_value">%1$d ms</string>
@@ -88,10 +81,8 @@
     <string name="peer_detail_networks">リソース</string>
     <string name="peer_detail_local_ice">ローカル ICE</string>
     <string name="peer_detail_remote_ice">リモート ICE</string>
-    <string name="peer_detail_ice_with_type">%1$s (%2$s)</string>
     <string name="peer_detail_public_key">公開鍵</string>
     <string name="peer_detail_just_now">たった今</string>
-    <string name="peer_detail_unknown">-</string>
     <string name="peer_detail_yes">はい</string>
     <string name="peer_detail_no">いいえ</string>
 
@@ -101,7 +92,6 @@
     <string name="networks_desc_exit_node">出口ノード</string>
 
     <string name="change_server_setup_key">セットアップキーでこのデバイスを追加</string>
-    <string name="change_server_setup_key_hint">"0EF79C2F-DEE1-419B-BFC8-1BF529332998"</string>
     <string name="change_server_error_invalid_setup_key">セットアップキーの形式が無効です</string>
 
 
@@ -109,7 +99,6 @@
 
 
     <string name="advanced_section_presharedkey">事前共有鍵</string>
-    <string name="advanced_section_rosenpass">Rosenpass</string>
     <string name="advanced_section_appearance">外観</string>
     <string name="advanced_details">同じ鍵を使用するピアとのみ通信できます。</string>
     <string name="advanced_hint">事前共有鍵を追加</string>
@@ -260,8 +249,6 @@
     <string name="ssh_dialog_host_required">ホストを入力してください</string>
     <string name="ssh_dialog_port">ポート</string>
     <string name="ssh_dialog_port_invalid">1〜65535 のポートを入力してください</string>
-    <string name="ssh_dialog_port_default">22</string>
-    <string name="ssh_dialog_port_default_peer">22</string>
     <string name="ssh_dialog_password">パスワード</string>
     <string name="ssh_password_prompt_title">パスワードが必要です</string>
     <string name="ssh_dialog_connect">接続</string>

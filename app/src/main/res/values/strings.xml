@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">NetBird</string>
-    <string name="quick_settings_tile_label">NetBird</string>
+    <string name="app_name" translatable="false">NetBird</string>
+    <string name="quick_settings_tile_label" translatable="false">NetBird</string>
 
     <string name="menu_advanced">Advanced</string>
     <string name="menu_about">About</string>
@@ -16,7 +16,7 @@
     <string name="bottom_nav_home">Home</string>
     <string name="bottom_nav_peers">Peers</string>
     <string name="bottom_nav_networks">Resources</string>
-    <string name="bottom_nav_ssh">SSH</string>
+    <string name="bottom_nav_ssh" translatable="false">SSH</string>
     <string name="bottom_nav_settings">Settings</string>
 
     <string name="settings_section_connection">Connection</string>
@@ -34,7 +34,7 @@
     <string name="main_desc_logo">NetBird logo</string>
     <string name="main_desc_copy">Copy to clipboard</string>
     <string name="main_copied">Copied</string>
-    <string name="main_value_empty">–</string>
+    <string name="main_value_empty" translatable="false">–</string>
 
     <string name="fragment_firstinstall_continue">Continue</string>
     <string name="fragment_firstinstall_continue_anyway">Continue anyway</string>
@@ -65,7 +65,7 @@
     <string name="peers_clipboard_copy_ip">Copy IP</string>
     <string name="peers_clipboard_copy_ipv6">Copy IPv6</string>
     <string name="peers_clipboard_copy_fqdn">Copy FQDN</string>
-    <string name="peers_action_ssh">SSH</string>
+    <string name="peers_action_ssh" translatable="false">SSH</string>
     <string name="ssh_terminal_title">SSH Terminal</string>
     <string name="ssh_dialog_title">SSH to %1$s</string>
     <string name="ssh_dialog_host">Host (IP or FQDN)</string>
@@ -74,8 +74,8 @@
     <string name="ssh_dialog_host_required">Enter a host</string>
     <string name="ssh_dialog_port">Port</string>
     <string name="ssh_dialog_port_invalid">Enter a port between 1 and 65535</string>
-    <string name="ssh_dialog_port_default">22</string>
-    <string name="ssh_dialog_port_default_peer">22</string>
+    <string name="ssh_dialog_port_default" translatable="false">22</string>
+    <string name="ssh_dialog_port_default_peer" translatable="false">22</string>
     <string name="ssh_dialog_password">Password</string>
     <string name="ssh_password_prompt_title">Password required</string>
     <string name="ssh_dialog_connect">Connect</string>
@@ -84,7 +84,7 @@
     <string name="ssh_hostkey_prompt_title">Unknown host key</string>
     <string name="ssh_hostkey_prompt_message">The server %1$s is not yet trusted. Verify its fingerprint before connecting:</string>
     <string name="ssh_hostkey_trust">Trust</string>
-    <string name="menu_ssh">SSH</string>
+    <string name="menu_ssh" translatable="false">SSH</string>
     <string name="ssh_sessions_title">SSH Sessions</string>
     <string name="ssh_sessions_empty">No active SSH sessions.\nTap + to start one.</string>
     <string name="ssh_new_connection_title">New SSH connection</string>
@@ -139,7 +139,7 @@
     <string name="peer_detail_netbird_ipv6">NetBird IPv6</string>
     <string name="peer_detail_connection">Connection</string>
     <string name="peer_detail_connection_relayed">Relayed</string>
-    <string name="peer_detail_connection_p2p">P2P</string>
+    <string name="peer_detail_connection_p2p" translatable="false">P2P</string>
     <string name="peer_detail_relay_address">Relay</string>
     <string name="peer_detail_latency">Latency</string>
     <string name="peer_detail_latency_value">%1$d ms</string>
@@ -151,10 +151,10 @@
     <string name="peer_detail_networks">Resources</string>
     <string name="peer_detail_local_ice">Local ICE</string>
     <string name="peer_detail_remote_ice">Remote ICE</string>
-    <string name="peer_detail_ice_with_type">%1$s (%2$s)</string>
+    <string name="peer_detail_ice_with_type" translatable="false">%1$s (%2$s)</string>
     <string name="peer_detail_public_key">Public key</string>
     <string name="peer_detail_just_now">Just now</string>
-    <string name="peer_detail_unknown">-</string>
+    <string name="peer_detail_unknown" translatable="false">-</string>
     <string name="peer_detail_yes">Yes</string>
     <string name="peer_detail_no">No</string>
 
@@ -170,7 +170,7 @@
     <string name="exit_node_switch_failed">Failed to switch exit node: %1$s</string>
 
     <string name="change_server_setup_key">Add this device with a setup key</string>
-    <string name="change_server_setup_key_hint">"0EF79C2F-DEE1-419B-BFC8-1BF529332998"</string>
+    <string name="change_server_setup_key_hint" translatable="false">"0EF79C2F-DEE1-419B-BFC8-1BF529332998"</string>
     <string name="change_server_error_invalid_setup_key">Invalid setup key format</string>
 
 
@@ -178,7 +178,7 @@
 
 
     <string name="advanced_section_presharedkey">Pre-shared key</string>
-    <string name="advanced_section_rosenpass">Rosenpass</string>
+    <string name="advanced_section_rosenpass" translatable="false">Rosenpass</string>
     <string name="advanced_section_appearance">Appearance</string>
     <string name="advanced_details">You will only communicate with peers that use the same key.</string>
     <string name="advanced_hint">Add a pre-shared key</string>
@@ -231,6 +231,8 @@
     <string name="desc_peers_empty">empty box</string>
 
     <string name="dialog_always_on_desc"><![CDATA[You have a VPN app that has Always On turned on. To enable the NetBird app, you first need to go to your <b>Network & Internet settings</b> → <b>Advanced</b> → Check the <b>gear icon</b> for all the apps listed here on this page. Disable Always On for the apps that are not NetBird.]]></string>
+    <string name="dialog_vpn_permission_blocked_desc">NetBird could not get permission to create a VPN connection. If Android did not ask you to allow it, the request was blocked by another VPN app set to Always-on or by a policy on this device. Turn off Always-on for the other app in the VPN settings, then connect again.</string>
+    <string name="btn_vpn_settings">VPN settings</string>
 
     <string name="theme_picker_selected">Selected</string>
     <string name="theme_picker_announce">%1$s theme selected</string>
