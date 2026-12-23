@@ -89,7 +89,12 @@ public class AdvancedFragment extends Fragment implements ThemePickerSheet.OnThe
             showReconnectionNeededWarningDialog();
         });
 
-        binding.layoutMlkemStrict.setOnClickListener(v -> binding.switchMlkemStrict.toggle());
+        // The row stays enabled while ML-KEM is off; only the switch follows it.
+        binding.layoutMlkemStrict.setOnClickListener(v -> {
+            if (binding.switchMlkemStrict.isEnabled()) {
+                binding.switchMlkemStrict.toggle();
+            }
+        });
     }
 
     private void configureForceRelayConnectionSwitch(@NonNull Preferences preferences) {
