@@ -120,12 +120,6 @@
     <string name="advanced_rosenpass">Rosenpass aktivieren</string>
     <string name="advanced_rosenpass_permissive">Permissiven Rosenpass-Modus aktivieren.</string>
     <string name="advanced_rosenpass_deprecated">Veraltet: Die Rosenpass-Unterstützung wird möglicherweise in einer zukünftigen Version entfernt.</string>
-    <string name="advanced_rosenpass_mlkem_exclusive">Kann nicht zusammen mit ML-KEM verwendet werden.</string>
-    <string name="advanced_section_mlkem">ML-KEM</string>
-    <string name="advanced_mlkem">ML-KEM aktivieren</string>
-    <string name="advanced_mlkem_help">Fügt den Verbindungen zu anderen Peers einen Post-Quanten-Schlüsselaustausch (ML-KEM-1024) hinzu. Kann nicht zusammen mit Rosenpass verwendet werden.</string>
-    <string name="advanced_mlkem_strict">Strikten ML-KEM-Modus aktivieren</string>
-    <string name="advanced_mlkem_strict_help">Blockiert den Verkehr zu einem Peer, bis der Post-Quanten-Schlüssel ausgehandelt ist. Peers ohne ML-KEM sind nicht mehr erreichbar.</string>
     <string name="advanced_title_network_security">Netzwerk &amp; Sicherheit</string>
 
     <string name="advanced_disable_client_routes">Client-Routen deaktivieren</string>

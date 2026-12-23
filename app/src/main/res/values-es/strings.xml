@@ -120,12 +120,6 @@
     <string name="advanced_rosenpass">Habilitar Rosenpass</string>
     <string name="advanced_rosenpass_permissive">Habilitar el modo permisivo de Rosenpass.</string>
     <string name="advanced_rosenpass_deprecated">Obsoleto: la compatibilidad con Rosenpass podría eliminarse en una versión futura.</string>
-    <string name="advanced_rosenpass_mlkem_exclusive">No se puede usar junto con ML-KEM.</string>
-    <string name="advanced_section_mlkem">ML-KEM</string>
-    <string name="advanced_mlkem">Habilitar ML-KEM</string>
-    <string name="advanced_mlkem_help">Añade un intercambio de claves poscuántico (ML-KEM-1024) a las conexiones con otros peers. No se puede usar junto con Rosenpass.</string>
-    <string name="advanced_mlkem_strict">Habilitar el modo estricto de ML-KEM</string>
-    <string name="advanced_mlkem_strict_help">Bloquea el tráfico hacia un peer hasta que se establezca la clave poscuántica. Los peers sin ML-KEM dejan de ser accesibles.</string>
     <string name="advanced_title_network_security">Red y seguridad</string>
 
     <string name="advanced_disable_client_routes">Deshabilitar rutas de cliente</string>
