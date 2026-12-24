@@ -8,9 +8,15 @@
     into a form with types and descriptions instead of hand-written JSON.
 
     The set mirrors what this client actually honours. Keys the Go layer reads
-    for the desktop clients but nothing on Android acts on — disableAutoConnect,
-    enableLocalMetrics, localMetricsAddress — are left out rather than offered to
-    an administrator as controls that would do nothing here.
+    for the desktop clients but nothing on Android acts on — enableLocalMetrics,
+    localMetricsAddress — are left out rather than offered to an administrator as
+    controls that would do nothing here.
+
+    disableAutoConnect is honoured: it switches the auto-connect feature off
+    entirely (no automatic connect or disconnect, no boot-time monitoring, no
+    consent notification) and locks its settings screen. It is not declared as a
+    restriction here, like the other keys the Go layer reads from the managed
+    configuration, so a console will not offer it as a form field.
 
     No key carries a default value on purpose. A declared default is delivered by
     some consoles as though an administrator had set it, and a key that arrives

@@ -14,6 +14,9 @@ import android.os.Looper;
 
 import androidx.core.app.NotificationCompat;
 
+/**
+ * Owns the persistent foreground-service notification of {@link VPNService}, showing the current connection state and the session-expiry countdown, and opening the app (or the login flow) when tapped.
+ */
 class ForegroundNotification {
     private static final int NOTIFICATION_ID = 102;
 
@@ -32,6 +35,7 @@ class ForegroundNotification {
         CONNECTING(R.drawable.notification_icon_connecting),
         CONNECTED(R.drawable.notification_icon_connected),
         DISCONNECTED(R.drawable.notification_icon_disconnected),
+        MONITORING(R.drawable.notification_icon_disconnected),
         NO_NETWORK(R.drawable.notification_icon_disconnected),
         NEEDS_LOGIN(R.drawable.notification_icon_error),
         ERROR(R.drawable.notification_icon_error);
@@ -49,6 +53,7 @@ class ForegroundNotification {
     private boolean foregroundActive;
     private long sessionExpiresAtUnixSeconds;
     private State state = State.CONNECTING;
+    private boolean autoConnectPaused;
 
     public ForegroundNotification(android.net.VpnService vpnService) {
         this.service = vpnService;
@@ -80,6 +85,17 @@ class ForegroundNotification {
             return;
         }
         state = newState;
+        refreshIfActive();
+    }
+
+    /**
+     * Shows or hides the auto-connect "paused" status text and its Resume action.
+     */
+    public synchronized void setPaused(boolean paused) {
+        if (autoConnectPaused == paused) {
+            return;
+        }
+        autoConnectPaused = paused;
         refreshIfActive();
     }
 
@@ -153,6 +169,11 @@ class ForegroundNotification {
         return 60_000L;
     }
 
+    /**
+     * Builds the persistent notification for the current state. Tapping opens MainActivity, and while login is required it carries {@link VPNService#ACTION_LOGIN_REQUIRED} so the tap starts the interactive login.
+     *
+     * @return the notification to post as the foreground notification
+     */
     private Notification buildNotification() {
         String channelId = service.getPackageName();
         NotificationChannel channel = new NotificationChannel(
@@ -165,6 +186,13 @@ class ForegroundNotification {
 
         Intent notificationIntent = new Intent();
         notificationIntent.setClassName(service.getPackageName(), "io.netbird.client.MainActivity");
+        if (state == State.NEEDS_LOGIN) {
+            // Tapping while login is required goes straight into the same
+            // interactive login the home screen's connect toggle runs,
+            // instead of just opening the app to whatever screen it was on.
+            notificationIntent.setAction(VPNService.ACTION_LOGIN_REQUIRED);
+            notificationIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        }
 
         int flags = 0;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -197,15 +225,26 @@ class ForegroundNotification {
             builder.setContentText(service.getResources().getString(R.string.fg_notification_connected));
         }
 
+        if (autoConnectPaused) {
+            Intent resume = new Intent(service, VPNService.class).setAction(VPNService.ACTION_RESUME_AUTO_CONNECT);
+            builder.addAction(0, service.getString(R.string.fg_notification_resume),
+                    PendingIntent.getService(service, 2, resume,
+                            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        }
         return builder.build();
     }
 
+    /**
+     * @return the string resource describing the current state, defaulting to "connected"
+     */
     private int statusText() {
         switch (state) {
             case CONNECTING:
                 return R.string.fg_notification_connecting;
             case DISCONNECTED:
                 return R.string.fg_notification_disconnected;
+            case MONITORING:
+                return autoConnectPaused ? R.string.fg_notification_paused : R.string.fg_notification_monitoring;
             case NO_NETWORK:
                 return R.string.fg_notification_no_network;
             case NEEDS_LOGIN:
