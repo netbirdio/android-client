@@ -21,4 +21,20 @@ public class DNSWatchUnitTest {
     public void privateDnsHostnameLeavesTheTunnelResolverOut() {
         assertFalse(DNSWatch.shouldAddTunnelResolver("dns.example.com"));
     }
+
+    @Test
+    public void noResolverAddressAddsNoTunnelResolver() {
+        assertFalse(DNSWatch.shouldAddTunnelResolver(null, null));
+        assertFalse(DNSWatch.shouldAddTunnelResolver("", null));
+    }
+
+    @Test
+    public void resolverAddressWithoutHostnameAddsTheTunnelResolver() {
+        assertTrue(DNSWatch.shouldAddTunnelResolver("100.64.255.254", null));
+    }
+
+    @Test
+    public void resolverAddressWithHostnameLeavesTheTunnelResolverOut() {
+        assertFalse(DNSWatch.shouldAddTunnelResolver("100.64.255.254", "dns.example.com"));
+    }
 }

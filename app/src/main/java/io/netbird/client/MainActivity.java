@@ -13,6 +13,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
+import android.provider.Settings;
 import android.text.Html;
 import android.util.Log;
 import android.util.TypedValue;
@@ -55,6 +56,7 @@ import io.netbird.client.tool.RouteChangeListener;
 import io.netbird.client.tool.ServiceStateListener;
 import io.netbird.client.tool.SessionEventListener;
 import io.netbird.client.tool.VPNService;
+import io.netbird.client.ui.DialogFragments;
 import io.netbird.client.ui.PreferenceUI;
 import io.netbird.client.ui.ssh.SshSessionManager;
 import io.netbird.gomobile.android.Android;
@@ -206,10 +208,13 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
             Log.i(LOGTAG, "Running on Android TV - optimizing for D-pad navigation");
         } else if (getResources().getBoolean(R.bool.lock_portrait)) {
             // Phone-sized screens (sw < 600dp) are portrait-only, like the iOS
-            // app. Tablets, car head units and TV rotate freely: a portrait lock
-            // on a landscape-only display letterboxes the app into a narrow
-            // strip and clips the system keyboard with it.
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            // app. sensorPortrait adds the upside down (180) angle, which
+            // neither the default nor a plain PORTRAIT lock ever picks, and
+            // keeps landscape off until the phone layouts handle it. Tablets,
+            // car head units and TV rotate freely: a portrait lock on a
+            // landscape-only display letterboxes the app and clips the system
+            // keyboard.
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
         }
         if (useDeviceCodeFlow && !isRunningOnTV) {
             Log.i(LOGTAG, "Running on ChromeOS - using device code flow for authentication");
@@ -308,7 +313,7 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
                 @Override
                 public void open(String url, String userCode) {
                     runOnUiThread(() -> {
-                        qrCodeDialog = QrCodeDialog.newInstance(url, userCode, () -> {
+                        showQrCodeDialog(QrCodeDialog.newInstance(url, userCode, () -> {
                             if (isSSOFinishedWell) {
                                 return;
                             }
@@ -316,8 +321,7 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
                                 return;
                             }
                             mBinder.stopEngine();
-                        });
-                        qrCodeDialog.show(getSupportFragmentManager(), "QrCodeDialog");
+                        }));
 
                         if (!isRunningOnTV) {
                             try {
@@ -357,7 +361,7 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
                         for (StateListener listener : serviceStateListeners) {
                             listener.onEngineStopped();
                         }
-                        Toast.makeText(this, getString(R.string.error_vpn_permission_required), Toast.LENGTH_LONG).show();
+                        showVpnPermissionBlockedDialog();
                         return;
                     }
 
@@ -880,11 +884,8 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         }
         lp.height = targetHeight;
         binding.toolbar.setLayoutParams(lp);
-        // In light mode the toolbar and content are nearly the same shade, so a 1dp
-        // hairline under the toolbar carries the separation; at night the divider
-        // color is transparent because the darker chrome against the lighter content
-        // already separates them tonally. It follows the toolbar's visibility so
-        // hidden-toolbar screens don't show a stray line.
+        // A 1dp hairline under the toolbar separates it from the content. It follows
+        // the toolbar's visibility so hidden-toolbar screens don't show a stray line.
         if (binding.toolbarDivider != null) {
             binding.toolbarDivider.setVisibility(visible ? View.VISIBLE : View.GONE);
         }
@@ -924,6 +925,25 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         alertDialog.setOnDismissListener(dialog -> {
             if (onDismissAction != null) {
                 onDismissAction.run();
+            }
+        });
+
+        alertDialog.show();
+    }
+
+    private void showVpnPermissionBlockedDialog() {
+        final View dialogView = getLayoutInflater().inflate(R.layout.dialog_vpn_permission_blocked, null);
+        final AlertDialog alertDialog = new AlertDialog.Builder(this, R.style.AlertDialogTheme)
+                .setView(dialogView)
+                .create();
+
+        dialogView.findViewById(R.id.btn_cancel_dialog).setOnClickListener(v -> alertDialog.dismiss());
+        dialogView.findViewById(R.id.btn_ok_dialog).setOnClickListener(v -> {
+            alertDialog.dismiss();
+            try {
+                startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));
+            } catch (ActivityNotFoundException e) {
+                Log.e(LOGTAG, "VPN settings screen is not available on this device", e);
             }
         });
 
@@ -1087,6 +1107,14 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
         });
     }
 
+    private boolean showQrCodeDialog(QrCodeDialog dialog) {
+        if (!DialogFragments.showNow(this, getSupportFragmentManager(), dialog, "QrCodeDialog")) {
+            return false;
+        }
+        qrCodeDialog = dialog;
+        return true;
+    }
+
     // The login urlOpener stops the engine when the SSO surface is dismissed
     // without success, which also kills its pending PKCE wait. An extend must
     // keep the tunnel up, so it cancels just the extend flow instead —
@@ -1100,16 +1128,22 @@ public class MainActivity extends AppCompatActivity implements ServiceAccessor, 
             @Override
             public void open(String url, String userCode) {
                 runOnUiThread(() -> {
-                    qrCodeDialog = QrCodeDialog.newInstance(url, userCode,
-                            MainActivity.this::cancelExtendSession);
-                    qrCodeDialog.show(getSupportFragmentManager(), "QrCodeDialog");
+                    boolean dialogShown = showQrCodeDialog(QrCodeDialog.newInstance(url, userCode,
+                            MainActivity.this::cancelExtendSession));
 
+                    boolean browserOpened = false;
                     if (!isRunningOnTV) {
                         try {
                             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                            browserOpened = true;
                         } catch (Exception e) {
                             Log.e(LOGTAG, "Failed to open browser for device code flow: " + e.getMessage());
                         }
+                    }
+                    // Without a dialog there is nobody to dismiss, so the extend would
+                    // otherwise sit on its loopback port until it times out.
+                    if (!dialogShown && !browserOpened) {
+                        cancelExtendSession();
                     }
                 });
             }

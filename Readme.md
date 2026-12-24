@@ -63,6 +63,14 @@ linked back to the discussion. See
 [How to use Discussions, Issues, and Pull Requests](https://github.com/netbirdio/netbird/discussions/6075)
 for the full workflow.
 
+## Translations
+
+Translations are not contributed through pull requests. Translate on
+[Crowdin](https://crowdin.com/project/netbird) instead: join the project and pick your language.
+Crowdin syncs with this repository and opens the service PRs itself, so hand-edited
+`values-<code>/strings.xml` files would conflict with the next sync. Android-specific rules
+live in [docs/translating.md](docs/translating.md).
+
 ## Building from source
 ### Requirements
 We need the following software:

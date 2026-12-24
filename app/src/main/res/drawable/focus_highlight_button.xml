@@ -4,11 +4,8 @@
     <!-- When the button is focused (selected with remote) -->
     <item android:state_focused="true">
         <shape android:shape="rectangle">
-            <!-- Semi-transparent white background -->
-            <solid android:color="#33FFFFFF" />
-            <stroke
-                android:width="3dp"
-                android:color="@color/white" />
+            <!-- Light tint on dark, dark tint on light (nb_focus_tint) -->
+            <solid android:color="@color/nb_focus_tint" />
             <corners android:radius="8dp" />
         </shape>
     </item>
