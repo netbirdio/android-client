@@ -51,6 +51,10 @@ android {
     buildTypes {
         getByName("release") {
             signingConfig = signingConfigs.getByName("release")
+            // Google Play requires at least 25% shrinking, optimization and
+            // obfuscation once a bundle holds 10 MB of DEX code. Without R8
+            // this one holds about 19 MB.
+            isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
