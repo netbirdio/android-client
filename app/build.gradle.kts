@@ -60,7 +60,19 @@ android {
                 "proguard-rules.pro"
             )
         }
+        // The release build signed with the debug key, so the instrumented
+        // tests can run against the R8 output without the upload keystore.
+        create("minified") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+            proguardFile("proguard-minified-rules.pro")
+        }
     }
+
+    // The instrumented tests exercise one build type per Gradle run.
+    // -PtestBuildType=minified points them at the R8 build.
+    testBuildType = (findProperty("testBuildType") as String?) ?: "debug"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
