@@ -70,6 +70,8 @@ public class PeerConnectivityTest {
      * peer-ready sequence).
      */
     private static final long CONNECT_TIMEOUT_SEC = 20;
+    /** Time budget for the first network map (and with it the DNS zones) to land. */
+    private static final long NETWORK_MAP_TIMEOUT_SEC = 30;
     /** How long to keep retrying the ping once the engine reports connected. */
     private static final long PING_TIMEOUT_SEC = 90;
 
@@ -132,7 +134,18 @@ public class PeerConnectivityTest {
         assertTrue("VPN did not reach connected state within " + CONNECT_TIMEOUT_SEC + "s",
                 connected);
 
-        // 3. Verify the data plane: the remote peer must be reachable over the
+        // 3. Do not look the peer up before the zones exist: a miss in the gap
+        // between Connected and the first network map is negative-cached by
+        // Android and no ping retry below would reach the NetBird DNS again.
+        boolean mapApplied = harness.awaitPeerListed(NETWORK_MAP_TIMEOUT_SEC);
+        if (!mapApplied) {
+            LoginFlow.dumpScreenshot(harness.device(), "peer-network-map-timeout");
+        }
+        assertTrue("no peer was listed within " + NETWORK_MAP_TIMEOUT_SEC
+                + "s of connecting, so the network map (and its DNS config) never arrived",
+                mapApplied);
+
+        // 4. Verify the data plane: the remote peer must be reachable over the
         // tunnel by its FQDN (the tunnel DNS resolves it to the overlay IP).
         boolean reachable = harness.waitForPing(peerFqdn, PING_TIMEOUT_SEC);
         if (!reachable) {
