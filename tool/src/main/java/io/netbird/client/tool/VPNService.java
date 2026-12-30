@@ -8,9 +8,11 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.VpnService;
 import android.os.Binder;
+import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Parcel;
+import android.os.Process;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -450,20 +452,39 @@ public class VPNService extends android.net.VpnService {
     }
 
     public static boolean isUsingAlwaysOnVPN(Context context) {
-        ConnectivityManager connectivityManager = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
-        Network[] networks = connectivityManager.getAllNetworks();
-        for (Network network : networks) {
-            NetworkCapabilities networkCapabilities = connectivityManager.getNetworkCapabilities(network);
-
-            if (networkCapabilities != null
-                    && networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-                    && (networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
-                    || networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_FOREGROUND))) {
-
-                return true;
-            }
+        if (context == null) {
+            return false;
         }
-        return false;
+        ConnectivityManager connectivityManager = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (connectivityManager == null) {
+            return false;
+        }
+        // getActiveNetwork() is scoped to the calling UID, so it does not
+        // include VPNs active only in another Android user or work profile.
+        Network activeNetwork = connectivityManager.getActiveNetwork();
+        if (activeNetwork == null) {
+            return false;
+        }
+        NetworkCapabilities networkCapabilities = connectivityManager.getNetworkCapabilities(activeNetwork);
+        if (networkCapabilities == null) {
+            return false;
+        }
+        int ownerUid = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? networkCapabilities.getOwnerUid()
+                : Process.INVALID_UID;
+        return isOtherVpnActive(
+                networkCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+                Build.VERSION.SDK_INT,
+                ownerUid,
+                Process.myUid());
+    }
+
+    static boolean isOtherVpnActive(boolean hasVpnTransport, int sdkInt, int ownerUid, int myUid) {
+        if (!hasVpnTransport) {
+            return false;
+        }
+        // getOwnerUid() is only populated for the owning app on API 30+, so skip our own tunnel.
+        return sdkInt < Build.VERSION_CODES.R || ownerUid != myUid;
     }
 
     private final SessionEventListener sessionEventListener = new SessionEventListener() {
