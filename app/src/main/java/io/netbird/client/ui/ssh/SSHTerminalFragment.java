@@ -421,6 +421,11 @@ public class SSHTerminalFragment extends Fragment {
         postToTerminal("window.writeFromHost('" + b64 + "');");
     }
 
+    private void replayToTerminal(byte[] data) {
+        String b64 = Base64.encodeToString(data, Base64.NO_WRAP);
+        postToTerminal("window.replayFromHost('" + b64 + "');");
+    }
+
     private void clearTerminal() {
         postToTerminal("window.resetTerminal && window.resetTerminal();");
     }
@@ -751,7 +756,7 @@ public class SSHTerminalFragment extends Fragment {
         @Override
         public void onScrollback(byte[] data) {
             clearTerminal();
-            writeToTerminal(data);
+            replayToTerminal(data);
         }
 
         @Override
