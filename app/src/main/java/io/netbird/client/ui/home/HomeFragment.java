@@ -24,8 +24,11 @@ import androidx.fragment.app.Fragment;
 
 import com.google.android.material.switchmaterial.SwitchMaterial;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.IntSupplier;
 
+import io.netbird.client.MainActivity;
 import io.netbird.client.PlatformUtils;
 import io.netbird.client.R;
 import io.netbird.client.ServiceAccessor;
@@ -36,6 +39,7 @@ import io.netbird.client.tool.CoalescingWorker;
 import io.netbird.client.tool.Profile;
 import io.netbird.client.tool.ProfileManagerWrapper;
 import io.netbird.client.tool.RouteChangeListener;
+import io.netbird.client.tool.files.FileDropManager;
 import io.netbird.client.ui.DialogFragments;
 import io.netbird.gomobile.android.NetworkArray;
 
@@ -90,6 +94,9 @@ public class HomeFragment extends Fragment implements StateListener, RouteChange
     private volatile EngineState lastEngineState = EngineState.DISCONNECTED;
     private volatile EngineState pendingTarget;
     private final Runnable pendingTimeout = this::expirePendingAction;
+    // The manager notifies from its own executor; runOnUi brings it back.
+    private final FileDropManager.TransfersListener fileDropListener =
+            transfers -> runOnUi(() -> updateFileDropOfferRow(transfers));
 
     // Force-cancel window, armed while a transition is painted (see the desktop
     // switch's canForceCancel). While the window is closed the toggle is disabled;
@@ -224,6 +231,13 @@ public class HomeFragment extends Fragment implements StateListener, RouteChange
         });
         serviceAccessor.addRouteChangeListener(this);
 
+        binding.fileDropOfferRow.setOnClickListener(v -> {
+            if (requireActivity() instanceof MainActivity) {
+                ((MainActivity) requireActivity()).openFiles();
+            }
+        });
+        FileDropManager.get().addTransfersListener(fileDropListener);
+
         updateProfileChip();
 
         if (PlatformUtils.isAndroidTV(requireContext())) {
@@ -321,9 +335,11 @@ public class HomeFragment extends Fragment implements StateListener, RouteChange
      * and the second row only exists when the peer has an IPv6 address.
      */
     private boolean infoRowsFit() {
-        View below = binding.sessionExpiryRow.getVisibility() == View.VISIBLE
-                ? binding.sessionExpiryRow
-                : binding.exitNodeRow;
+        View below = binding.fileDropOfferRow.getVisibility() == View.VISIBLE
+                ? binding.fileDropOfferRow
+                : binding.sessionExpiryRow.getVisibility() == View.VISIBLE
+                        ? binding.sessionExpiryRow
+                        : binding.exitNodeRow;
 
         ViewGroup.MarginLayoutParams params =
                 (ViewGroup.MarginLayoutParams) binding.infoRows.getLayoutParams();
@@ -650,6 +666,34 @@ public class HomeFragment extends Fragment implements StateListener, RouteChange
     }
 
     /**
+     * Shows the incoming offers still waiting for an answer, so they are seen
+     * without opening the Files view. One offer is named; several are counted.
+     */
+    private void updateFileDropOfferRow(List<FileDropManager.Transfer> transfers) {
+        if (binding == null) {
+            return;
+        }
+        List<FileDropManager.Transfer> pending = new ArrayList<>();
+        for (FileDropManager.Transfer t : transfers) {
+            if (!t.outgoing() && t.isPending()) {
+                pending.add(t);
+            }
+        }
+        if (pending.isEmpty()) {
+            binding.fileDropOfferRow.setVisibility(View.GONE);
+            return;
+        }
+
+        binding.fileDropOfferTitle.setText(getResources().getQuantityString(
+                R.plurals.file_drop_home_offers, pending.size(), pending.size()));
+        binding.fileDropOfferDetail.setText(pending.size() == 1
+                ? getString(R.string.file_drop_home_offer_from, pending.get(0).peerName(),
+                        pending.get(0).label(requireContext()))
+                : getString(R.string.file_drop_home_review));
+        binding.fileDropOfferRow.setVisibility(View.VISIBLE);
+    }
+
+    /**
      * Applies a view update immediately when we're already on the main thread, and posts it
      * otherwise. State replayed at listener-registration time arrives on the main thread before
      * the first draw, so running it inline keeps the stale layout defaults from flashing.
@@ -669,6 +713,7 @@ public class HomeFragment extends Fragment implements StateListener, RouteChange
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        FileDropManager.get().removeTransfersListener(fileDropListener);
         stateListenerRegistry.unregisterServiceStateListener(this);
         if (serviceAccessor != null) {
             serviceAccessor.removeRouteChangeListener(this);

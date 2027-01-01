@@ -201,7 +201,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         app:barrierDirection="top"
-        app:constraint_referenced_ids="exit_node_row,session_expiry_row" />
+        app:constraint_referenced_ids="exit_node_row,session_expiry_row,file_drop_offer_row" />
 
     <!-- Info rows: IP address + secondary value. Hidden until the summary above
          is tapped. Outside the packed chain above on purpose: as a chain link it
@@ -425,6 +425,74 @@
                 android:text="@string/session_banner_hint"
                 android:textColor="@color/nb_txt_light"
                 android:textSize="13sp" />
+        </LinearLayout>
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginEnd="4dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_chevron_right"
+            app:tint="@color/nb_txt_light" />
+    </LinearLayout>
+
+    <!-- Pending incoming file offers, stacked above the session expiry row, or
+         above the exit node row while that one is hidden: a GONE row collapses
+         to a point at its own anchor, so this one follows it down. Hidden while
+         nothing waits for an answer; tapping opens the Files view. -->
+    <LinearLayout
+        android:id="@+id/file_drop_offer_row"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/info_row_bg"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="8dp"
+        android:visibility="gone"
+        tools:visibility="visible"
+        app:layout_constraintBottom_toTopOf="@id/session_expiry_row"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_file_drop_down"
+            app:tint="@color/nb_latency_good" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/file_drop_offer_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/nb_txt"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                tools:text="1 incoming offer" />
+
+            <TextView
+                android:id="@+id/file_drop_offer_detail"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/nb_txt_light"
+                android:textSize="13sp"
+                tools:text="budafoki wants to send photos" />
         </LinearLayout>
 
         <ImageView
