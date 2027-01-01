@@ -22,10 +22,14 @@ import io.netbird.client.tool.MDMBridge;
 import io.netbird.client.tool.MDMRestrictions;
 import io.netbird.client.tool.Profile;
 import io.netbird.client.tool.ProfileManagerWrapper;
+import io.netbird.client.tool.autoconnect.AutoConnectPreferences;
 import io.netbird.client.ui.DialogFragments;
 import io.netbird.client.ui.MDMLock;
 import io.netbird.client.ui.profile.ProfileEditorDialog;
 
+/**
+ * Settings hub listing rows for profiles, server, advanced options, split tunneling, auto-connect, language, troubleshooting and about, with MDM policy applied to the rows it restricts.
+ */
 public class SettingsFragment extends Fragment {
 
     private static final String LOGTAG = "NBSettingsFragment";
@@ -40,6 +44,12 @@ public class SettingsFragment extends Fragment {
         return binding.getRoot();
     }
 
+    /**
+     * Wires the settings rows to their destinations, including the auto-connect screen and language picker.
+     *
+     * @param view the inflated root view
+     * @param savedInstanceState previously saved state, if any
+     */
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
@@ -58,6 +68,9 @@ public class SettingsFragment extends Fragment {
 
         binding.rowSplitTunneling.setOnClickListener(v ->
                 navController.navigate(R.id.nav_split_tunneling));
+
+        binding.rowAutoConnect.setOnClickListener(v ->
+                navController.navigate(R.id.nav_auto_connect));
 
         binding.rowLanguage.setOnClickListener(v -> DialogFragments.showNow(
                 this, getChildFragmentManager(), new LanguagePickerSheet(), "language_picker"));
@@ -108,11 +121,15 @@ public class SettingsFragment extends Fragment {
         }
     }
 
+    /**
+     * Refreshes the profile name, language label and auto-connect status.
+     */
     @Override
     public void onResume() {
         super.onResume();
         updateActiveProfileName();
         binding.currentLanguageName.setText(LanguagePickerSheet.currentLanguageLabel(requireContext()));
+        updateAutoConnectStatus();
     }
 
     @Override
@@ -131,6 +148,17 @@ public class SettingsFragment extends Fragment {
             Log.e(LOGTAG, "Failed to read active profile", e);
             binding.activeProfileName.setText("");
         }
+    }
+
+    /**
+     * Shows "active" when any auto-connect trigger is enabled, otherwise "inactive".
+     */
+    private void updateAutoConnectStatus() {
+        if (binding == null) return;
+        boolean armed = new AutoConnectPreferences(requireContext()).isAnyTriggerArmed();
+        binding.autoConnectStatus.setText(armed
+                ? R.string.auto_connect_status_active
+                : R.string.auto_connect_status_inactive);
     }
 
     private void showActiveProfileEditor() {

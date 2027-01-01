@@ -23,6 +23,10 @@ android {
             )
         }
     }
+    testOptions {
+        // android.util.Log and Handler are called by the code under unit test.
+        unitTests.isReturnDefaultValues = true
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
