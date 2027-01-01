@@ -373,13 +373,21 @@ public class SSHTerminalFragment extends Fragment {
     }
 
     /**
-     * Returns the web link a piece of terminal text stands for, or null. White
-     * space is dropped first: a program that wraps a long URL itself leaves
-     * line breaks in the selection that are not part of the address.
+     * Returns the web link a piece of terminal text stands for, or null. Lines
+     * are joined first: a program that wraps a long URL itself leaves line
+     * breaks and indentation in the selection that are not part of the
+     * address. Any other white space means the text is more than a link.
      */
     @Nullable
     private static String linkFrom(String text) {
-        String joined = text.replaceAll("\\s+", "");
+        StringBuilder lines = new StringBuilder();
+        for (String line : text.split("\n")) {
+            lines.append(line.trim());
+        }
+        String joined = lines.toString();
+        if (joined.chars().anyMatch(Character::isWhitespace)) {
+            return null;
+        }
         Uri uri = Uri.parse(joined);
         String scheme = uri.getScheme();
         boolean web = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
@@ -486,9 +494,7 @@ public class SSHTerminalFragment extends Fragment {
                     copyText(text);
                     break;
                 case MENU_OPEN_LINK:
-                    if (link != null) {
-                        openLink(link);
-                    }
+                    openSelectedLink();
                     break;
                 case MENU_PASTE:
                     pasteClipboard();
@@ -498,6 +504,22 @@ public class SSHTerminalFragment extends Fragment {
             }
             mode.finish();
             return true;
+        }
+
+        /**
+         * Opens the link straight away when it is what the selection shows.
+         * One pieced together from several lines is not on screen in that
+         * form, so it goes through the confirmation that displays it.
+         */
+        private void openSelectedLink() {
+            if (link == null) {
+                return;
+            }
+            if (link.equals(text.trim())) {
+                openLink(link);
+            } else {
+                confirmOpenLink(link);
+            }
         }
 
         @Override
