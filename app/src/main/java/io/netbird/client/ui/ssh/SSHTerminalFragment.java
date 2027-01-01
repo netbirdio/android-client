@@ -1,10 +1,14 @@
 package io.netbird.client.ui.ssh;
 
 import android.annotation.SuppressLint;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.graphics.Rect;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -13,7 +17,11 @@ import android.text.InputType;
 import android.text.method.PasswordTransformationMethod;
 import android.util.Base64;
 import android.util.Log;
+import android.view.ActionMode;
+import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -60,12 +68,18 @@ public class SSHTerminalFragment extends Fragment {
     public static final String ARG_USER = "user";
     public static final String ARG_PASSWORD = "password";
 
+    private static final int MENU_COPY = 1;
+    private static final int MENU_OPEN_LINK = 2;
+    private static final int MENU_PASTE = 3;
+
     private FragmentSshTerminalBinding binding;
     private ServiceAccessor serviceAccessor;
     private SshSession session;
     private SessionListener sessionListener;
     private AlertDialog passwordDialog;
     private AlertDialog hostKeyDialog;
+    private AlertDialog linkDialog;
+    private ActionMode selectionMenu;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private boolean ctrlArmed = false;
@@ -197,6 +211,11 @@ public class SSHTerminalFragment extends Fragment {
             hostKeyDialog.dismiss();
             hostKeyDialog = null;
         }
+        if (linkDialog != null) {
+            linkDialog.dismiss();
+            linkDialog = null;
+        }
+        hideSelectionMenu();
         sessionListener = null;
         session = null;
         terminalReady = false;
@@ -285,13 +304,17 @@ public class SSHTerminalFragment extends Fragment {
                         toast(R.string.ssh_copy_no_selection);
                         return;
                     }
-                    ClipboardManager cm = (ClipboardManager)
-                            requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
-                    if (cm != null) {
-                        cm.setPrimaryClip(ClipData.newPlainText("netbird-ssh", text));
-                        toast(R.string.ssh_copy_done);
-                    }
+                    copyText(text);
                 });
+    }
+
+    private void copyText(String text) {
+        ClipboardManager cm = (ClipboardManager)
+                requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText("netbird-ssh", text));
+            toast(R.string.ssh_copy_done);
+        }
     }
 
     /**
@@ -312,6 +335,187 @@ public class SSHTerminalFragment extends Fragment {
             return;
         }
         postToTerminal("window.pasteText(" + JSONObject.quote(text.toString()) + ");");
+    }
+
+    /**
+     * Shows the floating Copy / Open link / Paste menu next to a selection the
+     * page reported. An empty text is a long press on blank space, which has
+     * nothing to copy and only offers Paste.
+     *
+     * @param area the selection in WebView pixels, where the menu is anchored
+     */
+    private void showSelectionMenu(String text, Rect area) {
+        if (binding == null || !isAdded()) {
+            return;
+        }
+        hideSelectionMenu();
+        selectionMenu = binding.terminalWebView.startActionMode(
+                new SelectionMenu(text, area), ActionMode.TYPE_FLOATING);
+    }
+
+    /**
+     * Closes the menu without touching the terminal selection. The field is
+     * cleared first so the menu's own teardown can tell this apart from the
+     * user dismissing it.
+     */
+    private void hideSelectionMenu() {
+        ActionMode menu = selectionMenu;
+        selectionMenu = null;
+        if (menu != null) {
+            menu.finish();
+        }
+    }
+
+    private boolean clipboardHasContent() {
+        ClipboardManager cm = (ClipboardManager)
+                requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
+        return cm != null && cm.hasPrimaryClip();
+    }
+
+    /**
+     * Returns the web link a piece of terminal text stands for, or null. White
+     * space is dropped first: a program that wraps a long URL itself leaves
+     * line breaks in the selection that are not part of the address.
+     */
+    @Nullable
+    private static String linkFrom(String text) {
+        String joined = text.replaceAll("\\s+", "");
+        Uri uri = Uri.parse(joined);
+        String scheme = uri.getScheme();
+        boolean web = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+        String host = uri.getHost();
+        if (!web || host == null || host.isEmpty()) {
+            return null;
+        }
+        return joined;
+    }
+
+    private void openLink(String url) {
+        if (!isAdded()) {
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (ActivityNotFoundException e) {
+            Log.w(LOGTAG, "no browser available to open " + url, e);
+            Toast.makeText(requireContext(), getString(R.string.settings_no_browser, url),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /**
+     * Asks before opening a hyperlink the terminal output marked up. Its
+     * visible text is chosen by whoever produced the output and can name a
+     * different site, so the dialog shows the address that would be opened.
+     */
+    private void confirmOpenLink(String target) {
+        String url = linkFrom(target);
+        if (url == null || !isAdded()) {
+            return;
+        }
+        if (linkDialog != null && linkDialog.isShowing()) {
+            return;
+        }
+
+        View dialogView = LayoutInflater.from(requireContext())
+                .inflate(R.layout.dialog_simple_edit_text, null);
+
+        TextView title = dialogView.findViewById(R.id.text_title_dialog);
+        title.setText(R.string.ssh_open_link_prompt_title);
+
+        TextView label = dialogView.findViewById(R.id.text_label_dialog);
+        label.setText(url);
+
+        dialogView.findViewById(R.id.edit_text_dialog).setVisibility(View.GONE);
+
+        MaterialButton open = dialogView.findViewById(R.id.btn_ok_dialog);
+        MaterialButton cancel = dialogView.findViewById(R.id.btn_cancel_dialog);
+        open.setText(R.string.ssh_open_link_open);
+        cancel.setText(R.string.ssh_dialog_cancel);
+
+        AlertDialog dialog = new AlertDialog.Builder(
+                requireContext(), R.style.AlertDialogTheme)
+                .setView(dialogView)
+                .create();
+
+        open.setOnClickListener(v -> {
+            dialog.dismiss();
+            openLink(url);
+        });
+        cancel.setOnClickListener(v -> dialog.dismiss());
+
+        dialog.show();
+        linkDialog = dialog;
+    }
+
+    private final class SelectionMenu extends ActionMode.Callback2 {
+        private final String text;
+        private final Rect area;
+        @Nullable
+        private final String link;
+
+        SelectionMenu(String text, Rect area) {
+            this.text = text;
+            this.area = area;
+            this.link = linkFrom(text);
+        }
+
+        @Override
+        public boolean onCreateActionMode(ActionMode mode, Menu menu) {
+            if (!text.isEmpty()) {
+                menu.add(Menu.NONE, MENU_COPY, 0, R.string.ssh_key_copy);
+            }
+            if (link != null) {
+                menu.add(Menu.NONE, MENU_OPEN_LINK, 1, R.string.ssh_open_link);
+            }
+            if (clipboardHasContent()) {
+                menu.add(Menu.NONE, MENU_PASTE, 2, R.string.ssh_key_paste);
+            }
+            return menu.hasVisibleItems();
+        }
+
+        @Override
+        public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
+            return false;
+        }
+
+        @Override
+        public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
+            switch (item.getItemId()) {
+                case MENU_COPY:
+                    copyText(text);
+                    break;
+                case MENU_OPEN_LINK:
+                    if (link != null) {
+                        openLink(link);
+                    }
+                    break;
+                case MENU_PASTE:
+                    pasteClipboard();
+                    break;
+                default:
+                    return false;
+            }
+            mode.finish();
+            return true;
+        }
+
+        @Override
+        public void onDestroyActionMode(ActionMode mode) {
+            // Still the current menu means the user closed it, by picking an
+            // item or backing out, and the highlight has to go with it. When
+            // the page asked for the close it has dealt with the selection.
+            if (selectionMenu != mode) {
+                return;
+            }
+            selectionMenu = null;
+            postToTerminal("window.clearTerminalSelection && window.clearTerminalSelection();");
+        }
+
+        @Override
+        public void onGetContentRect(ActionMode mode, View view, Rect outRect) {
+            outRect.set(area);
+        }
     }
 
     private static String decodeJsString(String jsonValue) {
@@ -481,6 +685,35 @@ public class SSHTerminalFragment extends Fragment {
             if (session != null) {
                 session.resize(cols, rows);
             }
+        }
+
+        /**
+         * A long press landed on text. The finger covers what got selected, so
+         * the tick is the only sign that the press took.
+         */
+        @JavascriptInterface
+        public void onSelectionStarted() {
+            mainHandler.post(() -> {
+                if (binding != null) {
+                    binding.terminalWebView.performHapticFeedback(
+                            HapticFeedbackConstants.LONG_PRESS);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void onSelection(String text, int left, int top, int right, int bottom) {
+            mainHandler.post(() -> showSelectionMenu(text, new Rect(left, top, right, bottom)));
+        }
+
+        @JavascriptInterface
+        public void onSelectionCleared() {
+            mainHandler.post(SSHTerminalFragment.this::hideSelectionMenu);
+        }
+
+        @JavascriptInterface
+        public void onOpenLink(String url) {
+            mainHandler.post(() -> confirmOpenLink(url));
         }
     }
 
