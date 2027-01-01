@@ -117,4 +117,48 @@ public class MDMRestrictionsTest {
         assertTrue(MDMRestrictions.decode("{\"mdm\":{\"forceRelay\":true}}").mdm.forceRelay);
         assertFalse(MDMRestrictions.EMPTY.mdm.forceRelay);
     }
+
+    @Test
+    public void readsTheMLKEMKeys() {
+        MDMRestrictions managed = MDMRestrictions.decode(
+                "{\"mdm\":{\"mlkemEnabled\":true,\"mlkemStrict\":true,\"mlkemForcedOn\":true}}");
+        assertTrue(managed.mdm.mlkemEnabled);
+        assertTrue(managed.mdm.mlkemStrict);
+        assertTrue(managed.mdm.mlkemForcedOn);
+        assertFalse(managed.mdm.mlkemForcedOff());
+
+        assertFalse(MDMRestrictions.EMPTY.mdm.mlkemEnabled);
+        assertFalse(MDMRestrictions.EMPTY.mdm.mlkemStrict);
+        assertFalse(MDMRestrictions.EMPTY.mdm.mlkemForcedOn);
+    }
+
+    @Test
+    public void aManagedFeatureNotForcedOnIsForcedOff() {
+        MDMRestrictions off = MDMRestrictions.decode(
+                "{\"mdm\":{\"mlkemEnabled\":true,\"rosenpassEnabled\":true}}");
+        assertTrue(off.mdm.mlkemForcedOff());
+        assertTrue(off.mdm.rosenpassForcedOff());
+
+        MDMRestrictions on = MDMRestrictions.decode(
+                "{\"mdm\":{\"rosenpassEnabled\":true,\"rosenpassForcedOn\":true}}");
+        assertTrue(on.mdm.rosenpassForcedOn);
+        assertFalse(on.mdm.rosenpassForcedOff());
+
+        assertFalse(MDMRestrictions.EMPTY.mdm.mlkemForcedOff());
+        assertFalse(MDMRestrictions.EMPTY.mdm.rosenpassForcedOff());
+    }
+
+    @Test
+    public void rosenpassKeepsMLKEMOffOnlyWhenMLKEMIsUnmanaged() {
+        MDMRestrictions rosenpassOnly = MDMRestrictions.decode(
+                "{\"mdm\":{\"rosenpassEnabled\":true,\"rosenpassForcedOn\":true}}");
+        assertTrue(rosenpassOnly.mdm.rosenpassKeepsMLKEMOff());
+
+        MDMRestrictions both = MDMRestrictions.decode(
+                "{\"mdm\":{\"rosenpassEnabled\":true,\"rosenpassForcedOn\":true,"
+                        + "\"mlkemEnabled\":true,\"mlkemForcedOn\":true}}");
+        assertFalse("a policy forcing both on runs ML-KEM", both.mdm.rosenpassKeepsMLKEMOff());
+
+        assertFalse(MDMRestrictions.EMPTY.mdm.rosenpassKeepsMLKEMOff());
+    }
 }

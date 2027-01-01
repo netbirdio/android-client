@@ -83,6 +83,8 @@ public class NetworkTransitionTest {
     /** Budget for the toggle round trip when a failed baseline forces a reconnect. */
     private static final long RECONNECT_TIMEOUT_SEC = 20;
     private static final long CONNECT_TIMEOUT_SEC = 20;
+    /** Time budget for the first network map (and with it the DNS zones) to land. */
+    private static final long NETWORK_MAP_TIMEOUT_SEC = 30;
     /** How long the UI may take to show NO_NETWORK after the last transport drops. */
     // TODO: temporary bump to 90s; dropping cellular last (A2) does not
     // surface NO_NETWORK inside the original budget on the emulator.
@@ -291,6 +293,7 @@ public class NetworkTransitionTest {
         }
         assertTrue("VPN did not return to connected state within " + CONNECT_TIMEOUT_SEC
                 + "s after the activity was relaunched", connected);
+        awaitNetworkMap("network-reconnect-map-timeout");
     }
 
     private static void ensureProfileAndTunnel() throws Exception {
@@ -326,6 +329,25 @@ public class NetworkTransitionTest {
         }
         assertTrue("VPN did not reach connected state within " + CONNECT_TIMEOUT_SEC + "s",
                 connected);
+
+        awaitNetworkMap("network-map-timeout");
+    }
+
+    /**
+     * Hold the next peer lookup back until the network map has landed. The
+     * status reads Connected before the map's DNS zones are registered; a
+     * lookup in that gap is forwarded upstream, answered NXDOMAIN and
+     * negative-cached by Android, so the ping after it would spend its whole
+     * budget on the cached answer.
+     */
+    private static void awaitNetworkMap(String screenshotTag) {
+        boolean mapApplied = harness.awaitPeerListed(NETWORK_MAP_TIMEOUT_SEC);
+        if (!mapApplied) {
+            LoginFlow.dumpScreenshot(harness.device(), screenshotTag);
+        }
+        assertTrue("no peer was listed within " + NETWORK_MAP_TIMEOUT_SEC
+                + "s of connecting, so the network map (and its DNS config) never arrived",
+                mapApplied);
     }
 
     /** Drop every transport — the emulator equivalent of airplane mode ON. */
@@ -369,6 +391,7 @@ public class NetworkTransitionTest {
             fail("reconnect before retrying the baseline ping did not complete within "
                     + RECONNECT_TIMEOUT_SEC + "s");
         }
+        awaitNetworkMap(screenshotTag + "-reconnect-map-timeout");
         if (harness.waitForPing(PEER_FQDN, BASELINE_TIMEOUT_SEC)) {
             return;
         }

@@ -29,3 +29,19 @@ Any single test class below also works as a `class` value.
 
 Not part of any suite: `NetworkConnectivityStressTest` (manual, random
 disruption stress cycles) and the `ExampleInstrumentedTest` scaffolding.
+
+## Running against the R8 build
+
+By default the instrumented tests run against the debug build, which R8 does
+not touch. The `minified` build type is the release build signed with the
+debug key, and `-PtestBuildType=minified` points the tests at it:
+
+```
+./gradlew -PtestBuildType=minified :app:connectedMinifiedAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=io.netbird.client.e2e.E2eSuite
+```
+
+`app/proguard-minified-rules.pro` keeps what the test libraries and the tests
+take from the app's APK: Kotlin, coroutines and the app's `R` class. These
+rules apply to `minified` only, so in this one respect it differs from the
+release build.

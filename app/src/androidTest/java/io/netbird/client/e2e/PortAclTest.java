@@ -56,6 +56,8 @@ public class PortAclTest {
      * peer-ready sequence).
      */
     private static final long CONNECT_TIMEOUT_SEC = 20;
+    /** Time budget for the first network map (and with it the DNS zones) to land. */
+    private static final long NETWORK_MAP_TIMEOUT_SEC = 30;
     /**
      * Time budget for the allowed port to become reachable once the engine is
      * connected (peer + ACL need a moment to settle). Loosely mirrors the
@@ -116,6 +118,17 @@ public class PortAclTest {
         }
         assertTrue("VPN did not reach connected state within " + CONNECT_TIMEOUT_SEC + "s",
                 connected);
+
+        // Do not look the peer up before the zones exist: a miss in the gap
+        // between Connected and the first network map is negative-cached by
+        // Android and no retry below would reach the NetBird DNS again.
+        boolean mapApplied = harness.awaitPeerListed(NETWORK_MAP_TIMEOUT_SEC);
+        if (!mapApplied) {
+            LoginFlow.dumpScreenshot(harness.device(), "acl-network-map-timeout");
+        }
+        assertTrue("no peer was listed within " + NETWORK_MAP_TIMEOUT_SEC
+                + "s of connecting, so the network map (and its DNS config) never arrived",
+                mapApplied);
 
         // Allowed port: TCP 80 must be reachable. This also serves as the
         // "peer is ready" signal (the Robot suite uses ping for that, but here
