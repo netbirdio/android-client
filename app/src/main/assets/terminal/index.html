@@ -87,6 +87,16 @@ var TERMINAL_THEME = {
     minimumContrastRatio: 4.5,
     // Opens up the buffer and parser APIs.
     allowProposedApi: true,
+    // Hyperlinks a program marks up with OSC 8. xterm's built-in handler calls
+    // window.open(), which a WebView refuses, so the link never opened. The
+    // native side shows the real target and hands it to the browser.
+    linkHandler: {
+      activate: function (event, uri) {
+        if (bridge && bridge.onOpenLink) {
+          bridge.onOpenLink(uri);
+        }
+      },
+    },
   });
   var fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
@@ -196,6 +206,12 @@ var TERMINAL_THEME = {
     return term.getSelection();
   };
 
+  // Called from Java once the selection menu is gone, so no stale highlight
+  // stays behind.
+  window.clearTerminalSelection = function () {
+    term.clearSelection();
+  };
+
   // Called from Java for the Paste key, so pasted text takes the same path as
   // typed input (including bracketed paste when the server asked for it).
   window.pasteText = function (text) {
@@ -282,7 +298,241 @@ var TERMINAL_THEME = {
       return 16;
     }
 
+    // xterm builds its selection from mouse events only, and on a touchscreen
+    // the browser synthesises those for a tap and nothing else: a long press
+    // or a drag selects nothing. What follows adds the platform gesture. A long
+    // press selects the word or URL under the finger, dragging on extends it,
+    // and lifting the finger asks the native side for the Copy / Open link /
+    // Paste menu. The selection is set through term.select(), which also works
+    // while a full-screen program has mouse reporting on and xterm's own
+    // selection is switched off.
+    var MAX_WRAPPED_ROWS = 100;
+    var URL_PATTERN = /https?:\/\/[^\s<>"'`]+/g;
+    var CLOSING_BRACKETS = { ')': '(', ']': '[', '}': '{' };
+    var selecting = false;
+    var applying = false;
+    var anchor = null;
+    var lastExtent = -1;
+    var menuRequested = false;
+
+    function screenRect() {
+      return container.querySelector('.xterm-screen').getBoundingClientRect();
+    }
+
+    // Buffer cell under a viewport point, as a linear position (row * cols +
+    // col) so that a range can run across rows.
+    function positionAt(clientX, clientY) {
+      var rect = screenRect();
+      var col = Math.floor((clientX - rect.left) / (rect.width / term.cols));
+      var row = Math.floor((clientY - rect.top) / (rect.height / term.rows));
+      col = Math.max(0, Math.min(term.cols - 1, col));
+      row = Math.max(0, Math.min(term.rows - 1, row)) + term.buffer.active.viewportY;
+      return row * term.cols + col;
+    }
+
+    // One entry per character of the line a buffer row belongs to, following
+    // the rows the terminal wrapped, so a word or URL broken by the right edge
+    // is found whole. A wide character fills two columns but is one entry.
+    function lineCells(row) {
+      var buffer = term.buffer.active;
+      var first = row;
+      var line = buffer.getLine(first);
+      while (first > 0 && row - first < MAX_WRAPPED_ROWS && line && line.isWrapped) {
+        first--;
+        line = buffer.getLine(first);
+      }
+      var last = row;
+      line = buffer.getLine(last + 1);
+      while (last - row < MAX_WRAPPED_ROWS && line && line.isWrapped) {
+        last++;
+        line = buffer.getLine(last + 1);
+      }
+      var cells = [];
+      var cell;
+      for (var y = first; y <= last; y++) {
+        line = buffer.getLine(y);
+        for (var x = 0; line && x < term.cols; x++) {
+          cell = line.getCell(x, cell);
+          if (!cell || cell.getWidth() === 0) {
+            continue;
+          }
+          var start = y * term.cols + x;
+          cells.push({ text: cell.getChars() || ' ', start: start, end: start + cell.getWidth() });
+        }
+      }
+      return cells;
+    }
+
+    function isSeparator(text) {
+      return text === ' ' || term.options.wordSeparator.indexOf(text) >= 0;
+    }
+
+    // Length of a matched URL without what a sentence or a bracket put right
+    // behind it.
+    function urlLength(url) {
+      var end = url.length;
+      while (end > 0) {
+        var ch = url.charAt(end - 1);
+        var opener = CLOSING_BRACKETS[ch];
+        var unmatched = opener !== undefined && url.lastIndexOf(opener, end - 1) < 0;
+        if ('.,;:!?'.indexOf(ch) < 0 && !unmatched) {
+          break;
+        }
+        end--;
+      }
+      return end;
+    }
+
+    // The [start, end) range of the URL or, failing that, of the word at a
+    // position; null on blank space.
+    function rangeAt(position) {
+      var cells = lineCells(Math.floor(position / term.cols));
+      var index = -1;
+      var text = '';
+      var offsets = [];
+      for (var i = 0; i < cells.length; i++) {
+        if (cells[i].start <= position && position < cells[i].end) {
+          index = i;
+        }
+        offsets.push(text.length);
+        text += cells[i].text;
+      }
+      if (index < 0 || isSeparator(cells[index].text)) {
+        return null;
+      }
+
+      var first = index;
+      var last = index;
+      var match;
+      URL_PATTERN.lastIndex = 0;
+      while ((match = URL_PATTERN.exec(text)) !== null) {
+        var from = match.index;
+        var to = from + urlLength(match[0]);
+        if (offsets[index] < from || offsets[index] >= to) {
+          continue;
+        }
+        while (first > 0 && offsets[first] > from) first--;
+        while (last + 1 < cells.length && offsets[last + 1] < to) last++;
+        return { start: cells[first].start, end: cells[last].end };
+      }
+
+      while (first > 0 && !isSeparator(cells[first - 1].text)) first--;
+      while (last + 1 < cells.length && !isSeparator(cells[last + 1].text)) last++;
+      return { start: cells[first].start, end: cells[last].end };
+    }
+
+    function select(range) {
+      applying = true;
+      term.select(range.start % term.cols, Math.floor(range.start / term.cols),
+        range.end - range.start);
+      applying = false;
+    }
+
+    function extendSelection(touch) {
+      var position = positionAt(touch.clientX, touch.clientY);
+      if (position === lastExtent) {
+        return;
+      }
+      lastExtent = position;
+      select({
+        start: Math.min(anchor.start, position),
+        end: Math.max(anchor.end, position + 1),
+      });
+    }
+
+    // Asks the native side for the menu next to an area given in CSS pixels;
+    // the native view works in device pixels.
+    function requestMenu(text, left, top, right, bottom) {
+      if (!bridge || !bridge.onSelection) {
+        return;
+      }
+      var scale = window.devicePixelRatio;
+      menuRequested = true;
+      bridge.onSelection(text, Math.round(left * scale), Math.round(top * scale),
+        Math.round(right * scale), Math.round(bottom * scale));
+    }
+
+    function dismissMenu() {
+      if (!menuRequested) {
+        return;
+      }
+      menuRequested = false;
+      if (bridge && bridge.onSelectionCleared) {
+        bridge.onSelectionCleared();
+      }
+    }
+
+    function reportSelection() {
+      var range = term.getSelectionPosition();
+      if (!range) {
+        return;
+      }
+      var rect = screenRect();
+      var cellWidth = rect.width / term.cols;
+      var viewportY = term.buffer.active.viewportY;
+      var firstRow = Math.max(0, range.start.y - viewportY);
+      var lastRow = Math.min(term.rows - 1, range.end.y - viewportY);
+      var oneRow = range.start.y === range.end.y;
+      requestMenu(term.getSelection(),
+        oneRow ? rect.left + range.start.x * cellWidth : rect.left,
+        rect.top + firstRow * cellHeight(),
+        oneRow ? rect.left + range.end.x * cellWidth : rect.right,
+        rect.top + (lastRow + 1) * cellHeight());
+    }
+
+    function endTouch() {
+      tracking = false;
+      if (selecting) {
+        selecting = false;
+        reportSelection();
+      }
+    }
+
+    term.onSelectionChange(function () {
+      if (!term.hasSelection()) {
+        dismissMenu();
+        return;
+      }
+      // Only a selection xterm made itself, from a double tap, is reported
+      // here: the long press reports once the finger lifts.
+      if (!selecting && !applying) {
+        reportSelection();
+      }
+    });
+
+    // The WebView fires this for a long press, and for a right click with a
+    // mouse. It is kept from xterm, whose handler parks its hidden textarea
+    // under the pointer to get a desktop context menu: on Android that brings
+    // up a bare Paste popup and offers no way to copy.
+    container.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      anchor = rangeAt(positionAt(e.clientX, e.clientY));
+      if (!anchor) {
+        // Blank space has nothing to copy, but it is where a paste goes.
+        term.clearSelection();
+        requestMenu('', e.clientX, e.clientY, e.clientX, e.clientY);
+        return;
+      }
+      selecting = tracking;
+      lastExtent = -1;
+      select(anchor);
+      if (!selecting) {
+        reportSelection();
+      } else if (bridge && bridge.onSelectionStarted) {
+        bridge.onSelectionStarted();
+      }
+    }, true);
+
     container.addEventListener('touchstart', function (e) {
+      // A new touch ends the previous selection. xterm does not clear it on a
+      // tap while a program has mouse reporting on, and after a scroll the
+      // menu would point at the wrong place.
+      selecting = false;
+      if (term.hasSelection()) {
+        term.clearSelection();
+      }
+      dismissMenu();
       tracking = e.touches.length === 1;
       if (tracking) {
         startY = lastY = e.touches[0].clientY;
@@ -293,6 +543,11 @@ var TERMINAL_THEME = {
 
     container.addEventListener('touchmove', function (e) {
       if (!tracking || e.touches.length !== 1) {
+        return;
+      }
+      if (selecting) {
+        extendSelection(e.touches[0]);
+        e.preventDefault();
         return;
       }
       var y = e.touches[0].clientY;
@@ -316,8 +571,8 @@ var TERMINAL_THEME = {
       e.preventDefault();
     }, { passive: false });
 
-    container.addEventListener('touchend', function () { tracking = false; });
-    container.addEventListener('touchcancel', function () { tracking = false; });
+    container.addEventListener('touchend', endTouch);
+    container.addEventListener('touchcancel', endTouch);
   })();
 
   // Initial fit and signal ready (which triggers SSH connect on the Java side).

@@ -128,6 +128,9 @@
     <string name="ssh_copy_no_selection">Select text in the terminal first</string>
     <string name="ssh_copy_done">Copied to clipboard</string>
     <string name="ssh_paste_empty">Clipboard is empty</string>
+    <string name="ssh_open_link">Open link</string>
+    <string name="ssh_open_link_prompt_title">Open this link?</string>
+    <string name="ssh_open_link_open">Open</string>
     <string name="peers_desc_filter">Filter</string>
 
     <!-- Peer detail screen. Labels mirror the desktop app so the two read the same. -->
